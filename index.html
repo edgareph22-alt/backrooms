@@ -5,6 +5,12 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Backrooms Multijugador</title>
+    <meta name="description" content="Explora los laberintos de Mini Mini.exe, recupera las cintas y escapa de las criaturas.">
+    <meta property="og:title" content="Mini Mini.exe · Backrooms Multijugador">
+    <meta property="og:description" content="Explora los laberintos, recupera las cintas y escapa de las criaturas.">
+    <meta property="og:type" content="website">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="manifest" href="manifest.webmanifest">
     <link rel="stylesheet" href="style.css">
     <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
 </head>
@@ -67,9 +73,10 @@
         <div style="margin: 20px 0;">
             <p>Calidad Gráfica:</p>
             <div id="quality-buttons" style="display: flex; gap: 10px; justify-content: center; margin-top: 10px;">
+                <button id="btnAuto" class="quality-btn" onclick="setQuality('AUTO')">Auto</button>
                 <button id="btnLow" class="quality-btn" onclick="setQuality('LOW')">Baja</button>
                 <button id="btnMedium" class="quality-btn" onclick="setQuality('MEDIUM')">Media</button>
-                <button id="btnHigh" class="quality-btn" onclick="setQuality('HIGH')">Alta 🔒</button>
+                <button id="btnHigh" class="quality-btn" onclick="setQuality('HIGH')">Alta</button>
             </div>
         </div>
         <button class="menuBtn" style="margin-top: 20px;" onclick="closeSettings()">VOLVER</button>
