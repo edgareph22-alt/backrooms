@@ -1,15 +1,6 @@
 export let currentUser = null;
-export let deviceQualityLock = 'HIGH';
-
-// Detectar capacidad del dispositivo para bloquear la calidad
-const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-const cores = navigator.hardwareConcurrency || 4;
-const memory = navigator.deviceMemory || 4;
-
-if (isMobile) {
-    deviceQualityLock = 'MEDIUM';
-    if (cores <= 4 || memory <= 4) deviceQualityLock = 'LOW';
-}
+// Graphics can be chosen on every device; AUTO adapts without locking textures.
+export let deviceQualityLock = 'AUTO';
 
 window.loginUser = function() {
     const user = document.getElementById('username').value;
@@ -88,28 +79,20 @@ function setupQualityMenu() {
     qMed.disabled = false; qHigh.disabled = false;
     qHigh.innerText = "Alta";
 
-    if (deviceQualityLock === 'LOW') {
-        qMed.classList.add('locked'); qMed.disabled = true;
-        qHigh.classList.add('locked'); qHigh.disabled = true;
-        qHigh.innerText = "Alta 🔒";
-    } else if (deviceQualityLock === 'MEDIUM') {
-        qHigh.classList.add('locked'); qHigh.disabled = true;
-        qHigh.innerText = "Alta 🔒";
-    }
-
-    const saved = localStorage.getItem('br_quality') || deviceQualityLock;
+    const saved = localStorage.getItem('br_quality') || 'AUTO';
     window.setQuality(saved);
 }
 
 window.setQuality = function(level) {
-    if (level === 'HIGH' && document.getElementById('btnHigh').disabled) return;
-    if (level === 'MEDIUM' && document.getElementById('btnMedium').disabled) return;
+    if (!['AUTO', 'LOW', 'MEDIUM', 'HIGH'].includes(level)) return;
     
     localStorage.setItem('br_quality', level);
     document.querySelectorAll('.quality-btn').forEach(b => b.classList.remove('active'));
     if(level === 'LOW') document.getElementById('btnLow').classList.add('active');
     if(level === 'MEDIUM') document.getElementById('btnMedium').classList.add('active');
     if(level === 'HIGH') document.getElementById('btnHigh').classList.add('active');
+    if(level === 'AUTO') document.getElementById('btnAuto').classList.add('active');
+    window.dispatchEvent(new CustomEvent('game-quality-change', { detail: level }));
 }
 
 // --- MONSTRUOS (10 Criaturas) ---
