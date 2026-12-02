@@ -3,7 +3,14 @@ import { MazeGenerator } from './maze.js';
 import { Monster } from './entity.js';
 import { getActiveSkin, getActiveMonster, addPoints } from './auth.js';
 
-const QUALITY = localStorage.getItem('br_quality') || 'MEDIUM';
+import { qualityProfile, adaptResolution, configureFirstPersonAvatar } from './graphics.js';
+
+let QUALITY = localStorage.getItem('br_quality') || 'AUTO';
+const device = { touch: matchMedia('(pointer: coarse)').matches, cores: navigator.hardwareConcurrency, memory: navigator.deviceMemory };
+let graphics = qualityProfile(QUALITY, device);
+let renderScale = 1, frameSamples = [], sampleTime = 0, controlsReady = false, loopStarted = false;
+const textureCache = new Map();
+const viewportReset = new Event('game-viewport-reset');
 
 const CELL_SIZE = 10;
 const WALL_HEIGHT = 5;
@@ -145,49 +152,86 @@ function startGame() {
 
 // --- TEXTURAS ---
 function makeTex(kind) {
-    let size = 512;
-    if (QUALITY === 'MEDIUM') size = 256;
-    if (QUALITY === 'LOW') size = 128;
-
-    const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d');
-    const scale = size / 512;
+    const cacheKey = `${graphics.textureSize}:${kind}`;
+    if (textureCache.has(cacheKey)) return textureCache.get(cacheKey);
+    const size = graphics.textureSize;
+    const c = document.createElement('canvas'); c.width = c.height = size;
+    const g = c.getContext('2d');
+    if (!g) throw new Error('No se pudieron crear las texturas');
+    g.scale(size / 512, size / 512);
+    const scale = 1, extent = 512;
 
     if (kind === 'wall1') {
-        g.fillStyle = '#b89e34'; g.fillRect(0, 0, size, size);
+        g.fillStyle = '#b89e34'; g.fillRect(0, 0, extent, extent);
         g.fillStyle = 'rgba(40,30,10,0.2)'; 
-        for (let i = 0; i < 40 * scale; i++) { g.beginPath(); g.arc(Math.random()*size, Math.random()*size, Math.random()*20*scale+5, 0, 7); g.fill(); }
-        g.fillStyle = '#4a3b22'; g.fillRect(0, size-(16*scale), size, 16*scale);
+        for (let i = 0; i < 40 * scale; i++) { g.beginPath(); g.arc(Math.random()*extent, Math.random()*extent, Math.random()*20*scale+5, 0, 7); g.fill(); }
+        g.strokeStyle = 'rgba(99,80,30,0.24)'; g.lineWidth = 1;
+        for (let x = 0; x < extent; x += 32) {
+            g.beginPath(); g.moveTo(x, 0); g.lineTo(x, extent); g.stroke();
+            for (let y = 16; y < extent - 18; y += 40) {
+                g.beginPath(); g.ellipse(x + 16, y, 5, 10, 0, 0, Math.PI * 2); g.stroke();
+            }
+        }
+        g.fillStyle = '#4a3b22'; g.fillRect(0, extent-(16*scale), extent, 16*scale);
     } 
     else if (kind === 'floor1') {
-        g.fillStyle = '#6b5a2e'; g.fillRect(0, 0, size, size);
-        for (let i = 0; i < 500 * scale; i++) { g.fillStyle = Math.random() > 0.5 ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.05)'; g.fillRect(Math.random()*size, Math.random()*size, 2*scale, 2*scale); }
+        g.fillStyle = '#6b5a2e'; g.fillRect(0, 0, extent, extent);
+        for (let i = 0; i < 18000 * scale; i++) { g.fillStyle = Math.random() > 0.5 ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.05)'; g.fillRect(Math.random()*extent, Math.random()*extent, 0.7*scale, 1.5*scale); }
+    }
+    else if (kind === 'ceiling') {
+        g.fillStyle = '#ded8bc'; g.fillRect(0, 0, extent, extent);
+        g.strokeStyle = '#8f8875'; g.lineWidth = 3;
+        for (let i = 0; i <= extent; i += 128) {
+            g.beginPath(); g.moveTo(i, 0); g.lineTo(i, extent); g.moveTo(0, i); g.lineTo(extent, i); g.stroke();
+        }
+        for (let i = 0; i < 5000; i++) {
+            g.fillStyle = 'rgba(90,80,60,0.16)'; g.fillRect(Math.random()*extent, Math.random()*extent, 1, 1);
+        }
     }
     else if (kind === 'forest') {
-        g.fillStyle = '#0a1a0a'; g.fillRect(0, 0, size, size);
+        g.fillStyle = '#0a1a0a'; g.fillRect(0, 0, extent, extent);
         for (let i = 0; i < 200 * scale; i++) {
             g.fillStyle = Math.random() > 0.5 ? '#153015' : '#0d200d';
-            g.beginPath(); g.arc(Math.random()*size, Math.random()*size, Math.random()*10*scale+2, 0, 7); g.fill();
+            g.beginPath(); g.arc(Math.random()*extent, Math.random()*extent, Math.random()*10*scale+2, 0, 7); g.fill();
         }
     }
     else if (kind === 'industrial') {
-        g.fillStyle = '#1a1a1a'; g.fillRect(0, 0, size, size);
+        g.fillStyle = '#1a1a1a'; g.fillRect(0, 0, extent, extent);
         g.strokeStyle = '#333'; g.lineWidth = 4*scale;
-        for(let i=0; i<size; i+=32*scale) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, size); g.stroke(); }
-        for(let i=0; i<size; i+=32*scale) { g.beginPath(); g.moveTo(0, i); g.lineTo(size, i); g.stroke(); }
+        for(let i=0; i<extent; i+=32*scale) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, extent); g.stroke(); }
+        for(let i=0; i<extent; i+=32*scale) { g.beginPath(); g.moveTo(0, i); g.lineTo(extent, i); g.stroke(); }
     }
     else if (kind === 'sewer') {
-        g.fillStyle = '#111'; g.fillRect(0, 0, size, size);
-        for (let i = 0; i < 100 * scale; i++) { g.fillStyle = 'rgba(0,0,0,0.5)'; g.beginPath(); g.arc(Math.random()*size, Math.random()*size, Math.random()*20*scale, 0, 7); g.fill(); }
+        g.fillStyle = '#111'; g.fillRect(0, 0, extent, extent);
+        for (let i = 0; i < 100 * scale; i++) { g.fillStyle = 'rgba(0,0,0,0.5)'; g.beginPath(); g.arc(Math.random()*extent, Math.random()*extent, Math.random()*20*scale, 0, 7); g.fill(); }
         g.strokeStyle = 'rgba(0,0,0,0.6)'; g.lineWidth = 2*scale;
         for(let i=0; i<5; i++) {
-            g.beginPath(); g.moveTo(Math.random()*size, 0); 
-            g.lineTo(Math.random()*size, size/2); g.lineTo(Math.random()*size, size); g.stroke();
+            g.beginPath(); g.moveTo(Math.random()*extent, 0); 
+            g.lineTo(Math.random()*extent, extent/2); g.lineTo(Math.random()*extent, extent); g.stroke();
         }
     }
     else {
-        g.fillStyle = '#111'; g.fillRect(0, 0, size, size);
+        g.fillStyle = '#111'; g.fillRect(0, 0, extent, extent);
     }
-    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+    // Native-resolution grain avoids merely enlarging a blurry 512px canvas.
+    const pixels = g.getImageData(0, 0, size, size);
+    const grain = kind === 'floor1' ? 22 : kind === 'forest' ? 16 : 8;
+    for (let i = 0; i < pixels.data.length; i += 4) {
+        const variation = (Math.random() - 0.5) * grain;
+        pixels.data[i] += variation;
+        pixels.data[i + 1] += variation;
+        pixels.data[i + 2] += variation;
+    }
+    g.putImageData(pixels, 0, 0);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    t.anisotropy = Math.min(graphics.anisotropy, renderer?.capabilities.getMaxAnisotropy() ?? 4);
+    t.userData.kind = kind;
+    textureCache.set(cacheKey, t);
+    return t;
 }
 
 function collides(x, z, radius = PLAYER_RADIUS) {
@@ -225,7 +269,7 @@ function createPlayerMesh(skinType) {
         const spR = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.3, 4), spMat); spR.position.set(0.4, 1.4, 0); spR.rotation.z = -0.5; group.add(spR);
     }
 
-    group.traverse(o => { if(o.isMesh) o.castShadow = QUALITY !== 'LOW'; });
+    group.traverse(o => { if(o.isMesh) o.castShadow = graphics.shadows; });
     return group;
 }
 
@@ -238,7 +282,7 @@ function loadLevel(level, customGrid = null, forcedMonster = null) {
 
     let bgColor = theme === 0 ? 0x110d05 : theme === 1 ? 0x050806 : theme === 2 ? 0x111111 : 0x050000;
     scene.background = new THREE.Color(bgColor); 
-    scene.fog = new THREE.FogExp2(bgColor, 0.06); 
+    scene.fog = new THREE.FogExp2(bgColor, theme === 0 ? 0.018 : 0.035); 
     
     let mazeSize;
     if (customGrid) { mazeSize = customGrid.length; maze = new MazeGenerator(mazeSize, customGrid); }
@@ -268,28 +312,30 @@ function loadLevel(level, customGrid = null, forcedMonster = null) {
     const floorGeo = new THREE.PlaneGeometry(mazeSize * CELL_SIZE, mazeSize * CELL_SIZE);
     const floor = new THREE.Mesh(floorGeo, floorMat); 
     floor.rotation.x = -Math.PI / 2; floor.position.set((mazeSize * CELL_SIZE) / 2, 0, (mazeSize * CELL_SIZE) / 2); 
-    floor.receiveShadow = QUALITY !== 'LOW'; levelGroup.add(floor);
+    floor.receiveShadow = graphics.shadows; levelGroup.add(floor);
     
-    const ceil = new THREE.Mesh(floorGeo, new THREE.MeshStandardMaterial({ color: bgColor }));
+    const ceilingTex = makeTex(theme === 0 ? 'ceiling' : theme === 1 ? 'forest' : 'industrial');
+    ceilingTex.repeat.set(mazeSize * 2, mazeSize * 2);
+    const ceil = new THREE.Mesh(floorGeo, new THREE.MeshStandardMaterial({ map: ceilingTex, roughness: 1 }));
     ceil.rotation.x = Math.PI / 2; ceil.position.set((mazeSize * CELL_SIZE) / 2, WALL_HEIGHT, (mazeSize * CELL_SIZE) / 2); 
-    ceil.receiveShadow = QUALITY !== 'LOW'; levelGroup.add(ceil);
+    ceil.receiveShadow = graphics.shadows; levelGroup.add(ceil);
 
-    for (let y = 0; y < mazeSize; y++) {
-        for (let x = 0; x < mazeSize; x++) {
-            if (maze.grid[y][x] === 1) {
-                const wall = new THREE.Mesh(new THREE.BoxGeometry(CELL_SIZE, WALL_HEIGHT, CELL_SIZE), wallMat);
-                wall.position.set(x * CELL_SIZE + CELL_SIZE / 2, WALL_HEIGHT / 2, y * CELL_SIZE + CELL_SIZE / 2); 
-                wall.castShadow = QUALITY !== 'LOW'; wall.receiveShadow = QUALITY !== 'LOW';
-                levelGroup.add(wall);
-            }
-        }
+    const wallCells = [];
+    for (let y = 0; y < mazeSize; y++) for (let x = 0; x < mazeSize; x++) {
+        if (maze.grid[y][x] === 1) wallCells.push([x, y]);
     }
+    const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(CELL_SIZE, WALL_HEIGHT, CELL_SIZE), wallMat, wallCells.length);
+    const matrix = new THREE.Matrix4();
+    wallCells.forEach(([x, y], i) => { matrix.makeTranslation(x * CELL_SIZE + CELL_SIZE / 2, WALL_HEIGHT / 2, y * CELL_SIZE + CELL_SIZE / 2); walls.setMatrixAt(i, matrix); });
+    walls.castShadow = walls.receiveShadow = graphics.shadows;
+    levelGroup.add(walls);
 
     player.x = CELL_SIZE * 1.5; player.z = CELL_SIZE * 1.5; player.isHidden = false;
     player.stamina = 100; player.exhausted = false;
     
     if(playerMesh) scene.remove(playerMesh);
     playerMesh = createPlayerMesh(getActiveSkin());
+    configureFirstPersonAvatar(playerMesh);
     scene.add(playerMesh);
 
     if(isHost) {
@@ -297,7 +343,7 @@ function loadLevel(level, customGrid = null, forcedMonster = null) {
         monster = new Monster(scene, monType);
         monster.speed = 4.5 + level * 0.3;
         monster.setPosition((mazeSize - 4) * CELL_SIZE, (mazeSize - 4) * CELL_SIZE);
-        monster.mesh.traverse(o => { if(o.isMesh && QUALITY !== 'LOW') o.castShadow = true; });
+        monster.mesh.traverse(o => { if(o.isMesh && graphics.shadows) o.castShadow = true; });
     }
 
     const tapeMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.3, metalness: 0.8 });
@@ -306,7 +352,7 @@ function loadLevel(level, customGrid = null, forcedMonster = null) {
         do { tx = 1 + Math.floor(Math.random() * (mazeSize - 2)); ty = 1 + Math.floor(Math.random() * (mazeSize - 2)); } while (maze.grid[ty][tx] === 1 || (Math.hypot(tx, ty) < 6));
         const tapeGroup = new THREE.Group();
         const tapeBox = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.2, 1.8), tapeMat);
-        tapeBox.castShadow = QUALITY !== 'LOW';
+        tapeBox.castShadow = graphics.shadows;
         tapeGroup.add(tapeBox);
         tapeGroup.position.set(tx * CELL_SIZE + CELL_SIZE / 2, 0.5, ty * CELL_SIZE + CELL_SIZE / 2); 
         levelGroup.add(tapeGroup);
@@ -316,7 +362,7 @@ function loadLevel(level, customGrid = null, forcedMonster = null) {
     exitPos.set((mazeSize - 2) * CELL_SIZE, 2, (mazeSize - 2) * CELL_SIZE);
     const doorGroup = new THREE.Group(); doorGroup.position.copy(exitPos);
     const doorBase = new THREE.Mesh(new THREE.BoxGeometry(2.5, 4.5, 0.3), new THREE.MeshStandardMaterial({color: 0x3a2e1a}));
-    doorBase.position.y = -0.5; doorBase.rotation.y = Math.PI/2; doorBase.castShadow = QUALITY !== 'LOW'; doorGroup.add(doorBase);
+    doorBase.position.y = -0.5; doorBase.rotation.y = Math.PI/2; doorBase.castShadow = graphics.shadows; doorGroup.add(doorBase);
     const spot1 = new THREE.SpotLight(0xffffff, 10, 10, Math.PI/4, 0.5, 1); spot1.position.set(0, 3, 2); spot1.target = doorBase;
     const spot2 = new THREE.SpotLight(0xffffff, 10, 10, Math.PI/4, 0.5, 1); spot2.position.set(0, 3, -2); spot2.target = doorBase;
     doorGroup.add(spot1); doorGroup.add(spot2); levelGroup.add(doorGroup);
@@ -330,38 +376,26 @@ function init(isClient) {
     camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 100);
     camera.rotation.order = 'YXZ';
     
-    renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('game-canvas'), antialias: QUALITY === 'HIGH' });
-    
-    let pixelRatio = 1.0;
-    if (QUALITY === 'HIGH') pixelRatio = Math.min(window.devicePixelRatio, 2);
-    else if (QUALITY === 'MEDIUM') pixelRatio = Math.min(window.devicePixelRatio, 1.5);
-    
-    renderer.setPixelRatio(pixelRatio); 
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    
-    if (QUALITY === 'LOW') {
-        renderer.shadowMap.enabled = false; 
-    } else {
-        renderer.shadowMap.enabled = true;
-        renderer.shadowMap.type = THREE.PCFSoftShadowMap; 
-    }
+    if (!renderer) renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('game-canvas'), antialias: true });
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.25;
+    renderer.shadowMap.enabled = graphics.shadows;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-    flashlight = new THREE.SpotLight(0xfff4d8, 120, 60, Math.PI / 4, 0.5, 1.5); 
-    
-    if (QUALITY !== 'LOW') {
-        flashlight.castShadow = true;
-        flashlight.shadow.mapSize.width = QUALITY === 'HIGH' ? 1024 : 512; 
-        flashlight.shadow.mapSize.height = QUALITY === 'HIGH' ? 1024 : 512;
-        flashlight.shadow.bias = -0.0005; 
-        flashlight.shadow.normalBias = 0.02;
-    }
-    
-    flashlight.position.set(0.2, -0.1, 0); 
-    flashlight.target.position.set(0, 0, -1); 
+    flashlight = new THREE.SpotLight(0xfff4d8, 100, 60, Math.PI / 4, 0.65, 1.5);
+    flashlight.castShadow = graphics.shadows;
+    flashlight.shadow.mapSize.set(graphics.shadowSize, graphics.shadowSize);
+    flashlight.shadow.bias = -0.0001;
+    flashlight.shadow.normalBias = 0.08;
+    flashlight.shadow.camera.near = 0.15;
+    flashlight.shadow.camera.far = 60;
+    flashlight.position.set(0, -0.08, -0.4);
+    flashlight.target.position.set(0, -0.08, -10);
     camera.add(flashlight); camera.add(flashlight.target);
     scene.add(camera);
-
-    scene.add(new THREE.AmbientLight(0xffffff, 0.15)); 
+    scene.add(new THREE.HemisphereLight(0xfff4dd, 0x514830, 0.65));
+    scene.add(new THREE.AmbientLight(0xffffff, 0.35));
 
     if(isClient) {
         maze = new MazeGenerator(15);
@@ -370,11 +404,18 @@ function init(isClient) {
         loadLevel(currentLevel); 
     }
     
-    setupControls(); 
-    window.addEventListener('resize', onWindowResize);
-    window.addEventListener('orientationchange', () => { setTimeout(onWindowResize, 200); });
-    isRunning = true; 
-    animate(performance.now());
+    if (!controlsReady) {
+        setupControls(); controlsReady = true;
+        new ResizeObserver(onWindowResize).observe(renderer.domElement);
+        window.addEventListener('resize', onWindowResize);
+        window.visualViewport?.addEventListener('resize', onWindowResize);
+        window.addEventListener('orientationchange', () => { resetInputs(); requestAnimationFrame(onWindowResize); setTimeout(onWindowResize, 300); });
+        document.addEventListener('fullscreenchange', onWindowResize);
+    }
+    onWindowResize();
+    isRunning = true;
+    if (!loopStarted) { loopStarted = true; animate(performance.now()); }
+
 }
 
 function setupConnection() {
@@ -391,7 +432,7 @@ function setupConnection() {
             remotePlayerMesh = createPlayerMesh(data.skin);
             scene.add(remotePlayerMesh);
         } else if (data.type === 'monsterSync' && !isHost) {
-            if(!monster) monster = new Monster(scene, getActiveMonster());
+            if(!monster) monster = new Monster(scene, data.monster || getActiveMonster());
             monster.mesh.position.x = data.x; monster.mesh.position.z = data.z;
         } else if (data.type === 'tapeTaken') {
             const t = tapes[data.index]; 
@@ -400,6 +441,15 @@ function setupConnection() {
             currentLevel = data.level; loadLevel(currentLevel, data.grid, data.monster);
         }
     });
+}
+
+function resetInputs() {
+    player.joyX = player.joyY = 0;
+    Object.keys(keys).forEach(key => keys[key] = false);
+    const knob = document.getElementById('joyKnob');
+    if (knob) knob.style.transform = 'translate(-50%, -50%)';
+    document.getElementById('sprintBtn')?.classList.remove('active');
+    window.dispatchEvent(viewportReset);
 }
 
 function setupControls() {
@@ -448,6 +498,11 @@ function setupControls() {
     });
 
     let lookId = null, lastX = 0, lastY = 0;
+    window.addEventListener('game-viewport-reset', () => { joyId = null; lookId = null; });
+    window.addEventListener('blur', resetInputs);
+    joy.addEventListener('touchcancel', resetInputs);
+    renderer.domElement.addEventListener('touchcancel', resetInputs);
+    document.getElementById('sprintBtn').addEventListener('touchcancel', resetInputs);
     renderer.domElement.addEventListener('touchstart', e => {
         if (e.target.closest('#joy') || e.target.closest('#sprintBtn') || e.target.closest('#hideBtn') || e.target.closest('#pauseBtn')) return;
         e.preventDefault(); if(isPaused) return; const t = e.changedTouches[0];
@@ -491,7 +546,20 @@ function animate(time) {
     if (isRunning && !isPaused) {
         update(dt);
     }
-    if(renderer && scene && camera) renderer.render(scene, camera);
+    if(renderer && scene && camera) {
+        renderer.render(scene, camera);
+        renderer.domElement.dataset.sceneReady = 'true';
+        if (isRunning && !isPaused && !document.hidden && QUALITY === 'AUTO') {
+            const elapsed = time - sampleTime; sampleTime = time;
+            if (elapsed > 0 && elapsed < 500) frameSamples.push(elapsed);
+            if (frameSamples.length >= 180) {
+                const average = frameSamples.reduce((a, b) => a + b, 0) / frameSamples.length;
+                const next = adaptResolution(renderScale, average);
+                frameSamples = [];
+                if (next !== renderScale) { renderScale = next; onWindowResize(); }
+            }
+        } else { sampleTime = time; frameSamples = []; }
+    }
 }
 
 function update(dt) {
@@ -577,7 +645,7 @@ function update(dt) {
 
     if(isHost && monster) {
         monster.update(dt, camera.position, new THREE.Vector3(0,0,-1).applyEuler(new THREE.Euler(0, camera.rotation.y, 0)), maze, player.isHidden);
-        if(conn && conn.open) conn.send({ type: 'monsterSync', x: monster.mesh.position.x, z: monster.mesh.position.z });
+        if(conn && conn.open) conn.send({ type: 'monsterSync', x: monster.mesh.position.x, z: monster.mesh.position.z, monster: monster.type });
         
         if (Math.hypot(player.x - monster.mesh.position.x, player.z - monster.mesh.position.z) < 1.8 && !player.isHidden) {
             player.x = CELL_SIZE * 1.5; player.z = CELL_SIZE * 1.5; player.isHidden = false;
@@ -602,7 +670,55 @@ function showMsg(txt) {
 }
 
 function onWindowResize() {
-    camera.aspect = window.innerWidth / window.innerHeight; 
-    camera.updateProjectionMatrix(); 
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    if (!camera || !renderer) return;
+    const bounds = renderer.domElement.getBoundingClientRect();
+    const width = Math.max(1, Math.round(bounds.width));
+    const height = Math.max(1, Math.round(bounds.height));
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    const budgetRatio = Math.sqrt(3000000 / (width * height));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, graphics.pixelRatio, budgetRatio) * renderScale);
+    renderer.setSize(width, height, false);
+    renderer.render(scene, camera);
 }
+
+window.addEventListener('game-quality-change', e => {
+    QUALITY = e.detail; graphics = qualityProfile(QUALITY, device); renderScale = 1; frameSamples = [];
+    if (!renderer || !scene) return;
+    renderer.shadowMap.enabled = graphics.shadows;
+    if (flashlight) {
+        flashlight.castShadow = graphics.shadows;
+        flashlight.shadow.mapSize.set(graphics.shadowSize, graphics.shadowSize);
+        flashlight.shadow.map?.dispose(); flashlight.shadow.map = null;
+    }
+    scene.traverse(object => {
+        if (!object.isMesh) return;
+        object.castShadow = object !== playerMesh && graphics.shadows;
+        object.receiveShadow = graphics.shadows;
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        for (const material of materials) {
+            const old = material.map;
+            if (!old?.userData.kind) continue;
+            const map = makeTex(old.userData.kind); map.repeat.copy(old.repeat);
+            material.map = map; material.needsUpdate = true;
+        }
+    });
+    if (playerMesh) configureFirstPersonAvatar(playerMesh);
+    const retained = new Set();
+    scene.traverse(object => {
+        if (!object.isMesh) return;
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        materials.forEach(material => { if (material.map) retained.add(material.map); });
+    });
+    for (const [key, texture] of textureCache) {
+        if (!retained.has(texture)) { texture.dispose(); textureCache.delete(key); }
+    }
+    onWindowResize();
+});
+
+// Local inspection hook: no account data or network actions.
+if (location.hostname === 'localhost') window.__game = {
+    get state() { return { player: { x: player.x, z: player.z }, cameraAspect: camera?.aspect, quality: QUALITY, textureSize: graphics.textureSize, renderScale, localAvatarVisible: playerMesh?.visible, localAvatarCastsShadow: playerMesh?.children.some(o => o.castShadow) }; },
+    turn(yaw, pitch = 0) { if (camera) { camera.rotation.y = yaw; camera.rotation.x = pitch; } },
+    pause() { isPaused = true; },
+};
