@@ -164,28 +164,51 @@ export class Monster {
         armR.position.set(0.7, height, 0); armR.rotation.z = -0.25; this.mesh.add(armR);
     }
 
-    update(dt, playerPos, playerDir, maze, isPlayerHidden) {
-        if (this.isFrozen) return;
-        const dx = playerPos.x - this.mesh.position.x, dz = playerPos.z - this.mesh.position.z;
-        const dist = Math.hypot(dx, dz);
-        this.mesh.rotation.y = Math.atan2(dx, dz);
-
-        if (dist < 35 && dist > 1.2 && !isPlayerHidden) {
-            const nextX = this.mesh.position.x + (dx / dist) * this.speed * dt;
-            const nextZ = this.mesh.position.z + (dz / dist) * this.speed * dt;
-            if (!maze.isWall(nextX, this.mesh.position.z)) this.mesh.position.x = nextX;
-            if (!maze.isWall(this.mesh.position.x, nextZ)) this.mesh.position.z = nextZ;
-            
-            if (this.legs.length > 0) {
-                const time = performance.now() * 0.01;
-                this.legs.forEach((leg, i) => { leg.lower.rotation.x += Math.sin(time + (i % 2 === 0 ? 0 : Math.PI)) * 0.1; });
+    // Busca la siguiente celda hacia el jugador rodeando paredes (BFS en la cuadrícula).
+    nextStep(maze, px, pz) {
+        const C = 10, g = maze.grid, n = maze.size;
+        const sx = Math.floor(this.mesh.position.x / C), sz = Math.floor(this.mesh.position.z / C);
+        const tx = Math.floor(px / C), tz = Math.floor(pz / C);
+        if (sx === tx && sz === tz) return { x: px, z: pz };
+        const prev = new Map(), key = (x, z) => z * n + x, q = [[sx, sz]];
+        prev.set(key(sx, sz), -1);
+        while (q.length) {
+            const [x, z] = q.shift();
+            if (x === tx && z === tz) break;
+            for (const [dx, dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+                const nx = x + dx, nz = z + dz;
+                if (nx < 0 || nz < 0 || nx >= n || nz >= n || g[nz][nx] === 1 || prev.has(key(nx, nz))) continue;
+                prev.set(key(nx, nz), key(x, z)); q.push([nx, nz]);
             }
         }
+        let k = key(tx, tz);
+        if (!prev.has(k)) return null;
+        while (prev.get(k) !== key(sx, sz) && prev.get(k) !== -1) k = prev.get(k);
+        return { x: (k % n) * C + C / 2, z: Math.floor(k / n) * C + C / 2 };
+    }
 
+    update(dt, playerPos, playerDir, maze, isPlayerHidden) {
+        const dx = playerPos.x - this.mesh.position.x, dz = playerPos.z - this.mesh.position.z;
+        const dist = Math.hypot(dx, dz) || 0.001;
         if (this.type === 'smiler' || this.type === 'skinny' || this.type === 'cloak') {
-            const dirToMonster = { x: dx / dist, z: dz / dist };
-            const dot = playerDir.x * dirToMonster.x + playerDir.z * dirToMonster.z;
-            this.isFrozen = dot > 0.7 && !isPlayerHidden;
+            const dot = playerDir.x * dx / dist + playerDir.z * dz / dist;
+            this.isFrozen = dist < 40 && dot > 0.7 && !isPlayerHidden;
+        } else this.isFrozen = false;
+        if (this.isFrozen || isPlayerHidden || dist < 1.2) return;
+
+        this.repath = (this.repath ?? 0) - dt;
+        if (this.repath <= 0 || !this.target) { this.target = this.nextStep(maze, playerPos.x, playerPos.z); this.repath = 0.4; }
+        if (!this.target) return;
+        const tx = this.target.x - this.mesh.position.x, tz = this.target.z - this.mesh.position.z;
+        const td = Math.hypot(tx, tz);
+        if (td < 0.3) { this.target = null; return; }
+        const step = Math.min(td, this.speed * dt);
+        this.mesh.position.x += tx / td * step;
+        this.mesh.position.z += tz / td * step;
+        this.mesh.rotation.y = Math.atan2(tx, tz);
+        if (this.legs.length > 0) {
+            const time = performance.now() * 0.01;
+            this.legs.forEach((leg, i) => { leg.lower.rotation.x = Math.sin(time + (i % 2 ? Math.PI : 0)) * 0.5; });
         }
     }
 
