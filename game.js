@@ -634,6 +634,7 @@ function update(dt) {
     }
 
     if(monster) {
+        monster.viewer = camera.position; monster.billboard();
         const distM = Math.hypot(player.x - monster.mesh.position.x, player.z - monster.mesh.position.z);
         updateHeartbeat(distM < 12 && !player.isHidden); 
     }

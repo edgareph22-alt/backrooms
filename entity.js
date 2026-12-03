@@ -674,6 +674,23 @@ const lerpAngle = (a, b, k) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Ma
 // ---------------------------------------------------------------
 // Clase Monster (misma interfaz que antes)
 // ---------------------------------------------------------------
+// ---------------------------------------------------------------
+// Monstruos con imagen de referencia: se usa la imagen recortada, así se ve IDÉNTICA.
+// Siempre te mira de frente (como un "sprite"). Si la imagen no carga, se usa el modelo 3D.
+// Para agregar otro: guarda el PNG con fondo transparente en /monsters y añade una línea aquí.
+// ---------------------------------------------------------------
+const SPRITES = {
+    berserker: { src: './monsters/berserker.png', height: 5.8 },
+};
+const texLoader = new THREE.TextureLoader();
+let shadowTex = null;
+function blobShadowTexture() {
+    if (shadowTex) return shadowTex;
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    const gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(0,0,0,0.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128); shadowTex = new THREE.CanvasTexture(c); return shadowTex;
+}
+
 export class Monster {
     constructor(scene, type = 'smiler', isForest = false) {
         this.mesh = new THREE.Group();
@@ -685,6 +702,31 @@ export class Monster {
         this.t = 0; this.moving = false; this.yaw = 0;
         BUILDERS[this.type](this);
         scene.add(this.mesh);
+        this.sprite = null; this.viewer = null;
+        if (SPRITES[this.type]) this.loadSprite(SPRITES[this.type]);
+    }
+
+    loadSprite(cfg) {
+        texLoader.load(cfg.src, (t) => {
+            t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+            const aspect = t.image.width / t.image.height, hgt = cfg.height, wid = hgt * aspect;
+            const mat = new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.4, roughness: 1, metalness: 0, alphaTest: 0.5, side: THREE.DoubleSide });
+            const g = new THREE.Group();
+            const plane = new THREE.Mesh(new THREE.PlaneGeometry(wid, hgt), mat);
+            plane.position.y = hgt / 2; plane.castShadow = false; g.add(plane);
+            const sh = new THREE.Mesh(new THREE.PlaneGeometry(wid * 0.9, wid * 0.9), new THREE.MeshBasicMaterial({ map: blobShadowTexture(), transparent: true, depthWrite: false }));
+            sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; this.mesh.add(sh);
+            this.sprite = g; this.spritePlane = plane; this.spriteH = hgt;
+            this.mesh.add(g); this.rig.visible = false;     // oculta el modelo de respaldo
+            this.billboard();
+        }, undefined, () => { /* sin imagen: se queda el modelo 3D */ });
+    }
+
+    // Gira la imagen hacia el jugador (ignora la rotación del cuerpo)
+    billboard() {
+        if (!this.sprite || !this.viewer) return;
+        const dx = this.viewer.x - this.mesh.position.x, dz = this.viewer.z - this.mesh.position.z;
+        this.sprite.rotation.y = Math.atan2(dx, dz) - this.mesh.rotation.y;
     }
 
     // Busca la siguiente celda hacia el jugador rodeando paredes (BFS en la cuadrícula).
@@ -727,6 +769,12 @@ export class Monster {
         for (const l of this.legs) l.group.rotation.x = moving ? Math.sin(time + l.phase) * 0.55 : l.group.rotation.x * 0.85;
         if (!this.armsAnimated) for (const a of this.arms) a.group.rotation.x = moving ? Math.sin(time + a.phase) * 0.35 : a.group.rotation.x * 0.85;
         for (const f of this.anim) f(this.t, dt, moving);
+        if (this.sprite) {
+            const w = this.t * 7;
+            this.sprite.position.y = moving ? Math.abs(Math.sin(w)) * 0.14 : Math.sin(this.t * 1.5) * 0.03;
+            this.sprite.rotation.z = moving ? Math.sin(w) * 0.035 : 0;
+            this.billboard();
+        }
     }
 
     // Para el jugador invitado: copia posición y orienta al monstruo hacia donde camina
@@ -741,6 +789,7 @@ export class Monster {
         const dx = playerPos.x - this.mesh.position.x, dz = playerPos.z - this.mesh.position.z;
         const dist = Math.hypot(dx, dz) || 0.001;
         this.isFrozen = STARE_FREEZE.has(this.type) && !isPlayerHidden && this.isBeingStaredAt(playerPos, playerDir, maze, dx, dz, dist);
+        this.viewer = playerPos; this.billboard();
         if (this.isFrozen) return;                                    // congelado: ni se mueve ni se anima
         if (isPlayerHidden || dist < 1.2) { this.animate(dt, false); return; }
 
