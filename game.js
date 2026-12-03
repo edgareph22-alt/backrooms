@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { MazeGenerator } from './maze.js';
 import { Monster } from './entity.js';
+import { createAvatar } from './avatars.js';
+import { setCreatureDetail } from './procedural.js';
 import { getActiveSkin, getActiveMonster, addPoints } from './auth.js';
 
 import { qualityProfile, adaptResolution, configureFirstPersonAvatar } from './graphics.js';
@@ -8,6 +10,7 @@ import { qualityProfile, adaptResolution, configureFirstPersonAvatar } from './g
 let QUALITY = localStorage.getItem('br_quality') || 'AUTO';
 const device = { touch: matchMedia('(pointer: coarse)').matches, cores: navigator.hardwareConcurrency, memory: navigator.deviceMemory };
 let graphics = qualityProfile(QUALITY, device);
+setCreatureDetail(graphics.textureSize);
 let renderScale = 1, frameSamples = [], sampleTime = 0, controlsReady = false, loopStarted = false;
 const textureCache = new Map();
 const viewportReset = new Event('game-viewport-reset');
@@ -241,36 +244,7 @@ function collides(x, z, radius = PLAYER_RADIUS) {
 }
 
 function createPlayerMesh(skinType) {
-    const group = new THREE.Group();
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xffccaa, roughness: 0.8 });
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 16), skinMat); head.position.y = 1.7; group.add(head);
-
-    let bodyColor = 0x555555, hasBackpack = false, hasBriefcase = false, hasHelmet = false, hasSpikes = false;
-
-    if (skinType === 'explorer') { bodyColor = 0x334433; hasBackpack = true; }
-    else if (skinType === 'business') { bodyColor = 0x222233; hasBriefcase = true; }
-    else if (skinType === 'tactical') { bodyColor = 0x556644; hasHelmet = true; }
-    else if (skinType === 'survivor') { bodyColor = 0x553322; hasSpikes = true; }
-    else if (skinType === 'scavenger') { bodyColor = 0x442211; hasSpikes = true; hasBriefcase = true; }
-    else if (skinType === 'scientist') { bodyColor = 0xeeeeee; hasBackpack = true; }
-
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.2, 8), new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.9 })); body.position.y = 0.9; group.add(body);
-
-    const legMat = new THREE.MeshStandardMaterial({ color: 0x111111 });
-    const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.8, 6), legMat); legL.position.set(-0.15, 0.4, 0); group.add(legL);
-    const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.8, 6), legMat); legR.position.set(0.15, 0.4, 0); group.add(legR);
-
-    if (hasBackpack) { const bp = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.5, 0.2), new THREE.MeshStandardMaterial({color: 0x4a3b22})); bp.position.set(0, 1.0, 0.3); group.add(bp); }
-    if (hasBriefcase) { const bc = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.3, 0.4), new THREE.MeshStandardMaterial({color: 0x221100})); bc.position.set(-0.4, 0.5, 0); group.add(bc); }
-    if (hasHelmet) { const hm = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 16, 0, Math.PI*2, 0, Math.PI/2), new THREE.MeshStandardMaterial({color: 0x333333, metalness: 0.5})); hm.position.y = 1.75; group.add(hm); }
-    if (hasSpikes) {
-        const spMat = new THREE.MeshStandardMaterial({color: 0x777777, metalness: 0.8});
-        const spL = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.3, 4), spMat); spL.position.set(-0.4, 1.4, 0); spL.rotation.z = 0.5; group.add(spL);
-        const spR = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.3, 4), spMat); spR.position.set(0.4, 1.4, 0); spR.rotation.z = -0.5; group.add(spR);
-    }
-
-    group.traverse(o => { if(o.isMesh) o.castShadow = graphics.shadows; });
-    return group;
+    return createAvatar(skinType, graphics.shadows);
 }
 
 function loadLevel(level, customGrid = null, forcedMonster = null) {
@@ -433,7 +407,7 @@ function setupConnection() {
             scene.add(remotePlayerMesh);
         } else if (data.type === 'monsterSync' && !isHost) {
             if(!monster) monster = new Monster(scene, data.monster || getActiveMonster());
-            monster.mesh.position.x = data.x; monster.mesh.position.z = data.z;
+            monster.follow(data.x, data.z, 0.05);
         } else if (data.type === 'tapeTaken') {
             const t = tapes[data.index]; 
             if(t && !t.taken) { t.taken = true; t.mesh.visible = false; }
@@ -623,6 +597,7 @@ function update(dt) {
     if(remotePlayerMesh) {
         remotePlayerMesh.position.lerp(new THREE.Vector3(remoteData.x, 0, remoteData.z), 0.2);
         remotePlayerMesh.rotation.y = remoteData.rot; remotePlayerMesh.visible = !remoteData.isHidden;
+        remotePlayerMesh.userData.animate?.(performance.now() / 1000, remotePlayerMesh.position.distanceToSquared(new THREE.Vector3(remoteData.x, 0, remoteData.z)) > 0.01);
     }
 
     tapes.forEach((t, i) => {
@@ -684,6 +659,7 @@ function onWindowResize() {
 
 window.addEventListener('game-quality-change', e => {
     QUALITY = e.detail; graphics = qualityProfile(QUALITY, device); renderScale = 1; frameSamples = [];
+    setCreatureDetail(graphics.textureSize);
     if (!renderer || !scene) return;
     renderer.shadowMap.enabled = graphics.shadows;
     if (flashlight) {
