@@ -141,14 +141,59 @@ export function scratches(g, w, h, rgb, count, alpha = 0.35) {
 }
 
 // ---------------------------------------------------------------
+// Ruido fractal (se repite en los bordes: sin costuras en las esferas)
+// ---------------------------------------------------------------
+export function fbm(w, h, cells = 4, oct = 5) {
+    const out = new Float32Array(w * h); let amp = 1, tot = 0;
+    for (let o = 0; o < oct; o++) {
+        const n = cells << o, lat = new Float32Array(n * n);
+        for (let i = 0; i < lat.length; i++) lat[i] = R();
+        for (let y = 0; y < h; y++) {
+            const gy = y / h * n, y0 = Math.floor(gy), fy = gy - y0, sy = fy * fy * (3 - 2 * fy), ya = (y0 % n) * n, yb = ((y0 + 1) % n) * n;
+            for (let x = 0; x < w; x++) {
+                const gx = x / w * n, x0 = Math.floor(gx), fx = gx - x0, sx = fx * fx * (3 - 2 * fx), xa = x0 % n, xb = (x0 + 1) % n;
+                const top = lat[ya + xa] + (lat[ya + xb] - lat[ya + xa]) * sx, bot = lat[yb + xa] + (lat[yb + xb] - lat[yb + xa]) * sx;
+                out[y * w + x] += (top + (bot - top) * sy) * amp;
+            }
+        }
+        tot += amp; amp *= 0.5;
+    }
+    for (let i = 0; i < out.length; i++) out[i] /= tot;
+    return out;
+}
+const hex = (c, fb = [60, 50, 45]) => {
+    if (typeof c !== 'string') return fb;
+    if (c.includes(',')) { const a = c.split(',').map(Number); return a.length >= 3 && a.every(Number.isFinite) ? a.slice(0, 3) : fb; }
+    const v = parseInt(c.replace('#', ''), 16); return Number.isFinite(v) ? [(v >> 16) & 255, (v >> 8) & 255, v & 255] : fb;
+};
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// Piel realista: mancha base + zonas pálidas/necróticas/sangre + poros, por pixel
+function realSkin(g, w, h, o) {
+    const img = g.getImageData(0, 0, w, h), d = img.data;
+    const A = hex(o.base), Bc = hex(o.alt || o.base), Dk = hex(o.dark || '#1c1a16'), Bl = hex(o.blood || '#5a0c0c');
+    const n1 = fbm(w, h, 3, 6), n2 = fbm(w, h, 6, 5), n3 = fbm(w, h, 12, 4), n4 = fbm(w, h, 2, 4);
+    for (let i = 0, p = 0; i < n1.length; i++, p += 4) {
+        let c = mix(A, Bc, sstep(0.35, 0.65, n1[i]));
+        c = mix(c, Dk, sstep(0.55, 0.78, n2[i]) * (o.dirt ?? 0.75));
+        if (o.blood) c = mix(c, Bl, sstep(0.6, 0.72, n4[i]) * o.blood * (0.6 + n3[i] * 0.6));
+        const k = 0.78 + n3[i] * 0.5;                       // poros / relieve de luz
+        d[p] = Math.min(255, c[0] * k); d[p + 1] = Math.min(255, c[1] * k); d[p + 2] = Math.min(255, c[2] * k); d[p + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+}
+
+// ---------------------------------------------------------------
 // Superficies completas (se usan como "painter" de tex()/smat())
 // ---------------------------------------------------------------
 export const paint = {
     flesh: (o) => (g, w, h) => {
         g.fillStyle = o.base; g.fillRect(0, 0, w, h);
-        for (let i = 0; i < 46; i++) blob(g, rnd(w), rnd(h), w * rnd(0.04, 0.2), o.blotch, rnd(0.1, 0.4));
-        for (let i = 0; i < 14; i++) blob(g, rnd(w), rnd(h), w * rnd(0.02, 0.08), o.dark || '30,10,10', rnd(0.2, 0.5));
-        if (o.vein) veins(g, w, h, o.vein, o.veinCount ?? 26, o.veinAlpha ?? 0.5);
+        realSkin(g, w, h, o);
+        for (let i = 0; i < 16; i++) blob(g, rnd(w), rnd(h), w * rnd(0.04, 0.2), hex(o.blotch, [80, 30, 30]).join(','), rnd(0.05, 0.2));
+        for (let i = 0; i < 14; i++) blob(g, rnd(w), rnd(h), w * rnd(0.02, 0.08), hex(o.dark, [30, 10, 10]).join(','), rnd(0.2, 0.5));
+        if (o.vein) veins(g, w, h, hex(o.vein, [90, 40, 60]).join(','), o.veinCount ?? 26, o.veinAlpha ?? 0.5);
         if (o.scars) scratches(g, w, h, o.scars, 28, 0.55);
         grain(g, w, h, o.grain ?? 26);
     },

@@ -129,35 +129,27 @@ function glowCat(g, w, h) {
 
 function faceBerserker(g, w, h) {
     g.clearRect(0, 0, w, h);
-    blob(g, w * 0.3, h * 0.36, w * 0.14, '0,0,0', 0.9);
-    ell(g, w * 0.3, h * 0.36, w * 0.05, h * 0.05, '#0b0000');
-    ell(g, w * 0.3, h * 0.355, w * 0.01, h * 0.012, '#aab');
-    g.strokeStyle = '#2a0808'; g.lineWidth = w * 0.01;                 // cicatriz con puntadas
-    g.beginPath(); g.moveTo(w * 0.1, h * 0.22); g.lineTo(w * 0.62, h * 0.3); g.stroke();
-    g.strokeStyle = '#ccb'; g.lineWidth = w * 0.004;
-    for (let i = 0; i < 9; i++) { const x = w * (0.13 + i * 0.055); g.beginPath(); g.moveTo(x, h * (0.205 + i * 0.009)); g.lineTo(x + w * 0.01, h * (0.255 + i * 0.009)); g.stroke(); }
-    // ojo biónico rojo
-    blob(g, w * 0.7, h * 0.36, w * 0.2, '255,0,0', 0.5);
-    ell(g, w * 0.7, h * 0.36, w * 0.085, h * 0.085, '#1a1a1e');
-    ell(g, w * 0.7, h * 0.36, w * 0.065, h * 0.065, '#ff2010');
-    ell(g, w * 0.7, h * 0.36, w * 0.025, h * 0.025, '#ffd0a0');
-    g.strokeStyle = '#555'; g.lineWidth = w * 0.01; g.beginPath(); g.ellipse(w * 0.7, h * 0.36, w * 0.09, h * 0.09, 0, 0, 7); g.stroke();
-    // máscara con rejilla
-    const grd = g.createLinearGradient(0, h * 0.52, 0, h);
-    grd.addColorStop(0, '#6c6f74'); grd.addColorStop(1, '#2c2e32');
-    g.fillStyle = grd; g.beginPath(); g.moveTo(w * 0.08, h * 0.55); g.lineTo(w * 0.92, h * 0.55); g.lineTo(w * 0.84, h * 0.92); g.lineTo(w * 0.16, h * 0.92); g.closePath(); g.fill();
-    g.strokeStyle = '#15161a'; g.lineWidth = w * 0.012; g.stroke();
-    g.fillStyle = '#08080a';
-    for (let i = 0; i < 6; i++) g.fillRect(w * 0.26, h * (0.6 + i * 0.05), w * 0.48, h * 0.022);
-    g.fillStyle = '#9a9ca2';
-    for (const [x, y] of [[0.12, 0.58], [0.88, 0.58], [0.2, 0.88], [0.8, 0.88]]) { g.beginPath(); g.arc(x * w, y * h, w * 0.011, 0, 7); g.fill(); }
-    g.strokeStyle = '#0c0c10'; g.lineWidth = w * 0.025; g.lineCap = 'round';   // cables
-    for (const sx of [0.14, 0.86]) { g.beginPath(); g.moveTo(sx * w, h * 0.7); g.quadraticCurveTo((sx < 0.5 ? 0.0 : 1.0) * w, h * 0.85, (sx < 0.5 ? 0.04 : 0.96) * w, h * 1.0); g.stroke(); }
+    // cuenca izquierda (hueca, oscura) y ojo biónico naranja
+    blob(g, w * 0.3, h * 0.36, w * 0.17, '0,0,0', 0.95); ell(g, w * 0.3, h * 0.36, w * 0.065, h * 0.07, '#050202');
+    blob(g, w * 0.7, h * 0.36, w * 0.22, '255,100,10', 0.55);
+    ell(g, w * 0.7, h * 0.36, w * 0.08, h * 0.085, '#17171a');
+    ell(g, w * 0.7, h * 0.36, w * 0.062, h * 0.066, '#ff7a14'); ell(g, w * 0.7, h * 0.36, w * 0.028, h * 0.03, '#fff0b0');
+    g.strokeStyle = '#6a6a6e'; g.lineWidth = w * 0.009; g.beginPath(); g.ellipse(w * 0.7, h * 0.36, w * 0.088, h * 0.092, 0, 0, 7); g.stroke();
+    // nariz hundida
+    g.fillStyle = 'rgba(0,0,0,0.75)'; for (const sx of [0.46, 0.54]) { g.beginPath(); g.ellipse(sx * w, h * 0.55, w * 0.016, h * 0.04, sx < 0.5 ? 0.3 : -0.3, 0, 7); g.fill(); }
+    // malla de alambre y grietas sobre la frente / mejilla
+    g.strokeStyle = 'rgba(150,150,155,0.8)'; g.lineWidth = Math.max(1, w * 0.004);
+    for (let i = 0; i < 9; i++) { const x = w * (0.1 + i * 0.1); g.beginPath(); g.moveTo(x, h * 0.1); g.quadraticCurveTo(x + w * rnd(-0.06, 0.06), h * 0.35, x + w * rnd(-0.05, 0.05), h * 0.62); g.stroke(); }
+    for (let i = 0; i < 6; i++) { const y = h * (0.15 + i * 0.1); g.beginPath(); g.moveTo(w * 0.08, y); g.quadraticCurveTo(w * 0.5, y + h * rnd(-0.06, 0.06), w * 0.92, y + h * rnd(-0.03, 0.03)); g.stroke(); }
+    g.strokeStyle = 'rgba(60,5,5,0.85)'; g.lineWidth = w * 0.006;               // grietas
+    g.beginPath(); g.moveTo(w * 0.5, h * 0.05); g.lineTo(w * 0.47, h * 0.2); g.lineTo(w * 0.52, h * 0.3); g.lineTo(w * 0.46, h * 0.45); g.stroke();
+    blob(g, w * 0.25, h * 0.55, w * 0.18, '110,15,10', 0.4); blob(g, w * 0.78, h * 0.58, w * 0.16, '110,15,10', 0.35);   // sangre
+    // boca abierta con dientes
+    mouth(g, w, h, { x0: 0.18, x1: 0.82, y0: 0.74, cU: 0.72, cL: 1.04, upper: 11, lower: 0, len: 0.07, toothW: 0.45, inside: '#1a0505', teeth: '#d6cba8', outline: '#2a0a0a', outlineW: 0.012 });
 }
 function glowBerserker(g, w, h) {
     g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
-    ell(g, w * 0.7, h * 0.36, w * 0.065, h * 0.065, '#ff2010');
-    ell(g, w * 0.7, h * 0.36, w * 0.025, h * 0.025, '#ffd0a0');
+    ell(g, w * 0.7, h * 0.36, w * 0.062, h * 0.066, '#ff7a14'); ell(g, w * 0.7, h * 0.36, w * 0.028, h * 0.03, '#fff0b0');
 }
 
 function faceDJ(g, w, h) {
@@ -439,31 +431,110 @@ BUILDERS.dj = (m) => {
 
 BUILDERS.berserker = (m) => {
     const rig = m.rig;
-    const flesh = smat('berserker.flesh', paint.flesh({ base: '#7a3a2c', blotch: '60,15,15', dark: '25,5,5', vein: '150,40,40', veinCount: 55, veinAlpha: 0.55, scars: '35,8,8', grain: 28 }), { roughness: 0.7, bump: 0.8 });
-    const cloth = smat('berserker.pants', paint.cloth({ base: '#2b2420', stain: '60,0,0', tears: true }), { roughness: 1 });
-    const metal = smat('berserker.metal', paint.metal({ base: '#55585d', rust: '120,50,20' }), { roughness: 0.45, metalness: 0.7 });
-    const torso = put(rig, S(1, 28, 20), flesh, 0, 3.0, 0); torso.scale.set(1.2, 1.5, 0.82);
-    put(rig, S(0.55, 20, 14), metal, -1.0, 4.15, 0.05).scale.set(1.2, 0.6, 1);              // hombrera
-    for (let i = 0; i < 4; i++) put(rig, CONE(0.1, 0.34, 6), metal, -1.0 + (i - 1.5) * 0.18, 4.45, 0.0);
-    put(rig, C(0.95, 0.85, 0.5, 14), cloth, 0, 1.75, 0);                                     // cinturón/pantalón
-    const head = put(rig, S(0.64, 32, 24), flesh, 0, 4.55, -0.1); head.scale.set(1, 1.05, 1);
-    faceDecal(head, 0.64, tex('berserker.face', faceBerserker), { wide: 2.0, tall: 1.55, glowMap: tex('berserker.glow', glowBerserker), glowColor: 0xff3020, glowIntensity: 1.6, roughness: 0.45 });
-    put(rig, S(0.5, 20, 14), glow(0xff2010, 0.0), 0, 0, 0).visible = false;
-    for (const s of [-1, 1]) {
-        const leg = limb(rig, cloth, 1.7, 0.36, 0.25, s * 0.55, 1.7, 0); foot(leg, cloth, 1.7, 0.24);
-        m.legs.push({ group: leg, phase: s > 0 ? 0 : Math.PI });
+    // Piel gris-verdosa, sucia, con sangre seca y poros (referencia: bruto musculoso con cables y armadura)
+    const skin = smat('berserker.skin', paint.flesh({ base: '#585a4c', alt: '#6a5446', blotch: '70,25,20', dark: '#1c1a16', blood: 0.8, dirt: 0.85, vein: '120,25,25', veinCount: 40, veinAlpha: 0.45, scars: '25,8,8', grain: 30 }), { roughness: 0.62, bump: 0.9 });
+    const rag = smat('berserker.rag', paint.cloth({ base: '#2a2622', stain: '70,0,0', tears: true, weave: 70 }), { roughness: 1, bump: 0.5 });
+    const metal = smat('berserker.metal', paint.metal({ base: '#5a5c5e', rust: '130,55,20' }), { roughness: 0.4, metalness: 0.75, bump: 0.6 });
+    const rubber = flat(0x0e0e10, { roughness: 0.55 });
+    const wireRed = flat(0x6a1010, { roughness: 0.5 });
+    const claw = flat(0x2a2620, { roughness: 0.4 });
+    const M = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = put(rig, geo, mat, x, y, z); o.scale.set(sx, sy, sz); return o; };
+
+    // ----- tronco encorvado -----
+    const torso = new THREE.Group(); torso.position.set(0, 2.85, 0); torso.rotation.x = -0.2; rig.add(torso);
+    const T = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = put(torso, geo, mat, x, y, z); o.scale.set(sx, sy, sz); return o; };
+    T(S(1, 40, 28), skin, 0, 0.55, 0, 0.98, 1.05, 0.62);                     // caja torácica
+    T(S(0.55, 28, 20), skin, -0.42, 0.85, -0.5, 1, 0.8, 0.5);               // pectorales
+    T(S(0.55, 28, 20), skin, 0.42, 0.85, -0.5, 1, 0.8, 0.5);
+    for (let r = 0; r < 3; r++) for (const s of [-1, 1]) T(S(0.26, 20, 14), skin, s * 0.24, 0.2 - r * 0.32, -0.56 + r * 0.02, 1.0, 0.5, 0.38);   // abdominales
+    T(S(0.7, 28, 20), skin, 0, -0.55, -0.02, 0.9, 0.7, 0.6);               // cintura
+    for (const s of [-1, 1]) T(S(0.55, 24, 16), skin, s * 0.42, 1.4, 0.15, 1.1, 0.55, 0.8);   // trapecios
+    // costillas visibles al costado
+    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { const rb = T(new THREE.TorusGeometry(0.55, 0.035, 8, 20, Math.PI * 0.55), skin, s * 0.62, 0.45 - i * 0.18, -0.12, 1, 1, 1); rb.rotation.set(Math.PI / 2, 0, s > 0 ? Math.PI * 0.2 : Math.PI * 0.25 + Math.PI * 0.55); rb.scale.set(0.8, 0.8, 0.6); }
+    // cables que cruzan el pecho y el hombro
+    const cable = (pts, r, mat) => { const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 24, r, 8); return T(tube, mat, 0, 0, 0); };
+    cable([[-0.9, 1.3, -0.2], [-0.5, 0.9, -0.58], [-0.1, 0.4, -0.62], [0.35, 0.1, -0.58], [0.7, -0.35, -0.45]], 0.035, rubber);
+    cable([[0.9, 1.25, -0.25], [0.5, 1.0, -0.6], [0.05, 0.55, -0.66], [-0.3, 0.0, -0.6]], 0.03, wireRed);
+    cable([[-0.2, 1.5, -0.3], [-0.55, 1.1, -0.45], [-0.8, 0.6, -0.5]], 0.025, rubber);
+    cable([[0.3, 1.5, -0.1], [0.75, 1.2, -0.3], [1.0, 0.7, -0.3]], 0.028, rubber);
+    // placa de hombro (izquierda del espectador) con remaches y emblema
+    const plate = T(new THREE.SphereGeometry(0.62, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), metal, -1.12, 1.3, 0.05, 1, 0.85, 1); plate.rotation.z = 0.35;
+    for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; const rv = T(S(0.045, 10, 8), metal, -1.12 + Math.cos(a) * 0.5, 1.15, 0.05 + Math.sin(a) * 0.5, 1, 1, 1); }
+    T(S(0.12, 16, 12), glow(0xb01818), -1.15, 1.72, -0.18, 1, 1, 0.4);       // emblema rojo
+    T(S(0.5, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), metal, 1.12, 1.3, 0.05, 1, 0.45, 1).rotation.z = -0.3; // hombrera menor
+    for (let i = 0; i < 5; i++) T(CONE(0.07, 0.28, 8), metal, -1.12 + (i - 2) * 0.16, 1.95 - Math.abs(i - 2) * 0.05, 0.05).rotation.z = (i - 2) * -0.15;
+
+    // ----- cabeza -----
+    const head = new THREE.Group(); head.position.set(0, 1.85, -0.25); head.rotation.x = 0.1; torso.add(head);
+    const skull = put(head, S(0.5, 48, 32), skin, 0, 0.1, 0); skull.scale.set(0.92, 1.08, 1);
+    faceDecal(skull, 0.5, tex('berserker.face', faceBerserker), { wide: 2.0, tall: 1.6, shift: 0.0, glowMap: tex('berserker.glow', glowBerserker), glowColor: 0xff7a20, glowIntensity: 2.0, roughness: 0.5 });
+    const jaw = new THREE.Group(); jaw.position.set(0, -0.18, -0.08); head.add(jaw);
+    put(jaw, S(0.36, 28, 18), skin, 0, -0.12, -0.04).scale.set(1, 0.55, 1.05);
+    for (let i = 0; i < 9; i++) { const a = (i / 8 - 0.5) * 2.0; put(jaw, CONE(0.028, 0.1 + (i % 2) * 0.04, 6), flat(0xd8cfae), Math.sin(a) * 0.3, -0.03, -Math.cos(a) * 0.3 * 0.9).rotation.x = Math.PI; }
+    jaw.rotation.x = 0.35;
+    put(head, C(0.2, 0.26, 0.4, 16), skin, 0, -0.35, 0.12);                  // cuello
+    // malla de alambre sobre la cara
+    for (let i = 0; i < 6; i++) { const a = 0.5 + i * 0.4; const w = put(head, new THREE.TorusGeometry(0.505, 0.007, 6, 40, Math.PI * 0.55), flat(0x8a8a8c, { metalness: 0.9, roughness: 0.3 }), 0, 0.12, 0); w.scale.set(0.92, 1.08, 1); w.rotation.set(a * 0.5 - 0.5, -0.1, Math.PI / 2 * 0 + (i - 3) * 0.18); }
+
+    // ----- brazos (pivote en el hombro) -----
+    function arm(side, bent) {
+        const sh = new THREE.Group(); sh.position.set(side * 1.12, 1.15, 0.05); torso.add(sh);
+        put(sh, S(0.4, 24, 18), skin, 0, 0, 0);
+        put(sh, new THREE.CapsuleGeometry(0.3, 0.7, 10, 20), skin, 0, -0.62, 0).scale.set(1, 1, 0.95);       // bíceps
+        const el = new THREE.Group(); el.position.set(0, -1.15, 0); sh.add(el);
+        put(el, S(0.26, 20, 14), skin, 0, 0, 0);
+        put(el, new THREE.CapsuleGeometry(0.23, 0.72, 10, 20), skin, 0, -0.62, 0);                       // antebrazo
+        put(el, new THREE.TorusGeometry(0.25, 0.03, 8, 20), rubber, 0, -0.35, 0).rotation.x = Math.PI / 2;  // vendaje/cable
+        const hand = new THREE.Group(); hand.position.set(0, -1.15, 0); el.add(hand);
+        put(hand, S(0.2, 20, 14), skin, 0, 0, 0).scale.set(1, 1.1, 0.7);
+        for (let f = 0; f < 4; f++) { const fg = put(hand, new THREE.CapsuleGeometry(0.035, 0.2, 4, 8), skin, (f - 1.5) * 0.075, -0.2, -0.04); fg.rotation.x = -0.25; put(hand, CONE(0.03, 0.14, 6), claw, (f - 1.5) * 0.075, -0.38, -0.08).rotation.x = Math.PI - 0.5; }
+        sh.rotation.z = side * 0.12; el.rotation.x = bent;
+        return { sh, el, hand };
     }
-    const armL = limb(rig, flesh, 2.2, 0.3, 0.22, -1.25, 3.7, 0, 0.12, -0.15); put(armL, S(0.3, 20, 14), flesh, 0, -2.25, 0);
-    m.arms.push({ group: armL, phase: 0, base: -0.15, amp: 0.4 });
-    const armR = new THREE.Group(); armR.position.set(1.25, 3.7, 0); armR.rotation.set(0.5, 0, 0.3); rig.add(armR);
-    put(armR, C(0.3, 0.22, 2.2, 10), flesh, 0, -1.1, 0);
-    const bat = new THREE.Group(); bat.position.set(0, -2.2, 0); bat.rotation.set(-0.5, 0, -0.3); armR.add(bat);
-    put(armR, S(0.3, 20, 14), flesh, 0, -2.25, 0);
-    put(bat, C(0.38, 0.1, 2.9, 12), smat('berserker.bat', paintBat, { roughness: 0.85, bump: 0.5 }), 0, 1.1, 0);
-    for (let i = 0; i < 9; i++) { const a = i * 1.9, y = 0.7 + i * 0.22; put(bat, CONE(0.04, 0.3, 5), metal, Math.cos(a) * 0.3, y, Math.sin(a) * 0.3).rotation.set(Math.sin(a) * 1.4, 0, -Math.cos(a) * 1.4); }
-    m.anim.push((t) => {
-        armR.rotation.x = 0.5 + Math.sin(t * 2.2) * 0.1; bat.rotation.x = -0.5 - Math.sin(t * 2.2) * 0.1; head.rotation.z = Math.sin(t * 1.6) * 0.05;
-        armL.rotation.x = -0.15 + Math.sin(t * 2.2 + 1) * 0.1;
+    const armL = arm(-1, -0.25), armR = arm(1, -0.55);
+    armR.sh.rotation.x = -0.2;
+    // bate con púas y alambre de espino (agarre fino arriba, cabeza gruesa abajo)
+    const bat = new THREE.Group(); bat.position.set(0, -0.12, -0.02); bat.rotation.x = 0.25; armR.hand.add(bat);
+    put(bat, new THREE.CylinderGeometry(0.075, 0.33, 2.6, 18), smat('berserker.bat', paintBat, { roughness: 0.8, bump: 0.8 }), 0, -1.0, 0);
+    put(bat, new THREE.SphereGeometry(0.33, 18, 12, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5), smat('berserker.bat', paintBat, { roughness: 0.8, bump: 0.8 }), 0, -2.3, 0);
+    for (let i = 0; i < 14; i++) { const a = i * 2.4, y = -1.3 - i * 0.07; const sp = put(bat, CONE(0.035, 0.26, 5), metal, Math.cos(a) * 0.26, y, Math.sin(a) * 0.26); sp.rotation.set(Math.sin(a) * 1.35, 0, -Math.cos(a) * 1.35); }
+    put(bat, new THREE.TorusGeometry(0.3, 0.012, 6, 28), metal, 0, -1.65, 0).rotation.x = Math.PI / 2;
+    put(bat, new THREE.TorusGeometry(0.28, 0.012, 6, 28), metal, 0, -1.85, 0).rotation.x = Math.PI / 2;
+
+    // ----- pelvis y taparrabos -----
+    M(S(0.7, 28, 20), skin, 0, 2.2, 0.05, 1.0, 0.6, 0.7);
+    const cloth = M(new THREE.CylinderGeometry(0.62, 0.82, 0.8, 24, 1, true), rag, 0, 1.95, 0.03); cloth.material = rag.clone(); cloth.material.side = THREE.DoubleSide;
+    M(B(0.5, 0.75, 0.04), rag, 0, 1.75, -0.62);
+    for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; M(B(0.16, 0.4 + (i % 3) * 0.12, 0.03), rag, Math.cos(a) * 0.74, 1.55, Math.sin(a) * 0.62).rotation.y = -a; }
+
+    // ----- piernas: muslo, rodilla, pantorrilla, pie descalzo con garras -----
+    const knees = [];
+    for (const s of [-1, 1]) {
+        const hip = new THREE.Group(); hip.position.set(s * 0.45, 2.15, 0); rig.add(hip);
+        put(hip, new THREE.CapsuleGeometry(0.34, 0.8, 10, 20), skin, 0, -0.55, 0);
+        const knee = new THREE.Group(); knee.position.set(0, -1.05, 0); hip.add(knee);
+        put(knee, S(0.3, 20, 14), skin, 0, 0, 0);
+        put(knee, new THREE.CapsuleGeometry(0.25, 0.85, 10, 20), skin, 0, -0.62, 0);
+        const fo = new THREE.Group(); fo.position.set(0, -1.2, 0); knee.add(fo);
+        put(fo, S(0.26, 20, 14), skin, 0, -0.04, -0.12).scale.set(1.0, 0.55, 1.6);
+        for (let t = 0; t < 4; t++) { put(fo, new THREE.CapsuleGeometry(0.045, 0.14, 4, 8), skin, (t - 1.5) * 0.1, -0.1, -0.44).rotation.x = Math.PI / 2; put(fo, CONE(0.04, 0.12, 6), claw, (t - 1.5) * 0.1, -0.1, -0.6).rotation.x = -Math.PI / 2; }
+        hip.rotation.x = 0; knees.push(knee);
+        m.legs.push({ group: hip, phase: s > 0 ? 0 : Math.PI });
+    }
+    rig.position.y = 0.05;
+
+    // luz roja ambiental muy suave (pone el tono rojizo de la referencia sin gastar luces)
+    const aura = new THREE.PointLight(0xff2a10, 0.7, 7); aura.position.set(0, 3.6, -1.4); rig.add(aura);
+    m.anim.push((t, dt, moving) => {
+        const w = t * 9, br = Math.sin(t * 1.8) * 0.02;
+        torso.rotation.x = -0.2 + br + (moving ? Math.sin(w * 2) * 0.03 : 0);
+        jaw.rotation.x = 0.3 + Math.sin(t * 2.4) * 0.06;
+        head.rotation.z = Math.sin(t * 1.2) * 0.04; head.rotation.y = Math.sin(t * 0.7) * 0.08;
+        armL.sh.rotation.x = moving ? Math.sin(w + Math.PI) * 0.5 : Math.sin(t * 1.3) * 0.03;
+        armR.sh.rotation.x = -0.2 + (moving ? Math.sin(w) * 0.12 : Math.sin(t * 1.3 + 1) * 0.03);
+        knees.forEach((k, i) => { k.rotation.x = moving ? Math.max(0, Math.sin(w + (i ? Math.PI : 0) + 1.2)) * 0.9 : 0.1; });
+        rig.position.y = 0.05 + (moving ? Math.abs(Math.sin(w)) * 0.1 : 0);
+        aura.intensity = 0.65 + Math.sin(t * 5) * 0.1;
     });
     m.armsAnimated = true;
 };
