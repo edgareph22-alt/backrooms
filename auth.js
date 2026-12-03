@@ -107,7 +107,8 @@ const MONSTERS = {
     cloak: { name: "El Caminante", cost: 600, icon: "👻" },
     shadow: { name: "Sombra", cost: 700, icon: "🌑" },
     slender: { name: "Slender", cost: 800, icon: "🕴️" },
-    minimini: { name: "Mini Mini", cost: 900, icon: "🤡" }
+    minimini: { name: "Mini Mini", cost: 900, icon: "🤡" },
+    spiked: { name: "Acorazado", cost: 1000, icon: "🦔" }
 };
 
 function renderMonsterShop(data) {

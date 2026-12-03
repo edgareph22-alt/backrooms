@@ -6,7 +6,7 @@ import { tex, smat, flat, glow, paint, put, faceDecal, blob, grain, veins, scrat
 //  Estos monstruos se congelan mientras los miras de frente (y sin paredes de por medio).
 //  Quita un nombre de la lista si quieres que ese monstruo te persiga aunque lo mires.
 // ===============================================================
-export const STARE_FREEZE = new Set(['balloon', 'cat', 'smiler', 'skinny', 'dj', 'berserker', 'barista', 'cloak', 'shadow', 'slender', 'minimini']);
+export const STARE_FREEZE = new Set(['balloon', 'cat', 'smiler', 'skinny', 'dj', 'berserker', 'barista', 'cloak', 'shadow', 'slender', 'minimini', 'spiked']);
 const FREEZE_DISTANCE = 45;      // a qué distancia funciona el "mirar"
 const FREEZE_ENTER = 0.80;       // coseno del ángulo para congelarse (~37° del centro de la mira)
 const FREEZE_KEEP = 0.68;        // una vez congelado, aguanta hasta ~47° (evita parpadeos)
@@ -660,6 +660,95 @@ BUILDERS.minimini = (m) => {
         armR.sh.rotation.x = -0.25 + (moving ? Math.sin(w + Math.PI) * 0.35 : Math.sin(t * 1.2 + 1) * 0.02);
         legs.forEach((l, i) => { l.hip.rotation.x = 0.35 + (moving ? Math.sin(w + (i ? 0 : Math.PI)) * 0.3 : 0); });
         fringes.forEach((f, i) => { f.rotation.x = Math.sin(t * 2 + i) * 0.06 + (moving ? Math.sin(w + i) * 0.12 : 0); });
+    });
+};
+
+BUILDERS.spiked = (m) => {
+    const rig = m.rig;
+    // Acorazado: figura humanoide con armadura oxidada, casco azul y cientos de púas de metal (referencia: foto del pasillo)
+    const armor = smat('spk.armor', paint.metal({ base: '#4c4f46', rust: '140,70,25' }), { roughness: 0.55, metalness: 0.6, bump: 0.9 });
+    const cloth = smat('spk.cloth', paint.cloth({ base: '#2a2c26', stain: '30,20,10', tears: true, weave: 70 }), { roughness: 1, bump: 0.6 });
+    const helmet = smat('spk.helmet', paint.metal({ base: '#3f6a8c', rust: '90,60,30' }), { roughness: 0.4, metalness: 0.55, bump: 0.6 });
+    const spike = flat(0xb8bcc2, { metalness: 0.9, roughness: 0.3 });
+    const rubber = flat(0x0c0c0e, { roughness: 0.6 });
+    const T = (p, geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = put(p, geo, mat, x, y, z); o.scale.set(sx, sy, sz); return o; };
+
+    const torso = new THREE.Group(); torso.position.set(0, 2.7, 0); torso.rotation.x = -0.08; rig.add(torso);
+    T(torso, new THREE.CapsuleGeometry(0.62, 1.0, 12, 28), armor, 0, 0.5, 0, 1, 1, 0.78);
+    T(torso, new THREE.CapsuleGeometry(0.5, 0.5, 10, 22), cloth, 0, -0.55, 0, 1, 1, 0.8);
+    T(torso, B(1.3, 0.12, 0.7), rubber, 0, 0.0, 0);                                       // cinturón
+    for (const s of [-1, 1]) T(torso, S(0.48, 24, 16), armor, s * 0.85, 1.12, 0, 1, 0.7, 1);   // hombreras
+    // bandolera + cables
+    const band = T(torso, new THREE.TorusGeometry(0.66, 0.05, 8, 40, Math.PI * 1.1), rubber, 0, 0.6, 0.0); band.rotation.set(Math.PI / 2 + 0.2, 0.7, 0); band.scale.set(1, 1, 0.78);
+    for (let i = 0; i < 4; i++) T(torso, new THREE.CylinderGeometry(0.03, 0.03, 0.9, 6), rubber, -0.4 + i * 0.27, 0.65, -0.5, 1, 1, 1).rotation.z = 0.2;
+
+    // ----- púas: salen en todas direcciones desde el tronco, hombros y espalda -----
+    const spikes = [];
+    function spk(parent, cx, cy, cz, dx, dy, dz, len, r) {
+        const g = new THREE.Group(); g.position.set(cx, cy, cz);
+        const dir = new THREE.Vector3(dx, dy, dz).normalize();
+        g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+        const sh = put(g, new THREE.CylinderGeometry(r * 0.25, r, len, 6), spike, 0, len / 2, 0); sh.castShadow = false;
+        put(g, new THREE.SphereGeometry(r * 1.8, 8, 6), armor, 0, 0, 0).castShadow = false;
+        parent.add(g); spikes.push(g); return g;
+    }
+    let seed = 7; const rr = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 70; i++) {                         // tronco / espalda
+        const a = rr() * Math.PI * 2, y = -0.4 + rr() * 1.6;
+        const ex = Math.cos(a) * 0.62, ez = Math.sin(a) * 0.48;
+        spk(torso, ex, y, ez, Math.cos(a) * 1.0, (rr() - 0.4) * 0.8, Math.sin(a) * 1.0, 0.9 + rr() * 0.9, 0.035);
+    }
+    for (const s of [-1, 1]) for (let i = 0; i < 9; i++) spk(torso, s * (0.85 + (rr() - 0.5) * 0.3), 1.2, (rr() - 0.5) * 0.5, s * 0.6, 1.1, (rr() - 0.5) * 0.8, 0.8 + rr() * 0.8, 0.04);
+    for (let i = 0; i < 5; i++) spk(torso, (i - 2) * 0.1, 1.55, 0.1, (i - 2) * 0.2, 1.0, 0.3, 0.5 + rr() * 0.3, 0.025);  // corona de púas sobre el casco
+
+    // ----- cabeza: casco azul con visor oscuro -----
+    const head = new THREE.Group(); head.position.set(0, 1.68, -0.05); torso.add(head);
+    T(head, S(0.46, 40, 28), helmet, 0, 0.08, 0, 0.95, 1.05, 1.0);
+    T(head, B(0.62, 0.17, 0.12), flat(0x07080a, { roughness: 0.2, metalness: 0.8 }), 0, 0.02, -0.42);          // visor
+    T(head, B(0.5, 0.025, 0.02), glow(0x9fd8ff), 0, 0.02, -0.485);                                           // ranura luminosa
+    T(head, new THREE.CylinderGeometry(0.2, 0.26, 0.34, 18), cloth, 0, -0.4, 0);                              // cuello
+    T(head, new THREE.CylinderGeometry(0.24, 0.3, 0.2, 18), rubber, 0, -0.18, -0.2, 1, 1, 0.7);               // mentonera
+
+    // ----- brazos con placas -----
+    function arm(side) {
+        const sh = new THREE.Group(); sh.position.set(side * 1.0, 1.15, 0); torso.add(sh);
+        T(sh, new THREE.CapsuleGeometry(0.2, 0.9, 8, 18), cloth, 0, -0.65, 0);
+        T(sh, S(0.26, 16, 12), armor, 0, -0.05, 0, 1, 0.8, 1);
+        const el = new THREE.Group(); el.position.set(0, -1.25, 0); sh.add(el);
+        T(el, new THREE.CapsuleGeometry(0.17, 0.85, 8, 18), cloth, 0, -0.55, 0);
+        T(el, B(0.34, 0.5, 0.34), armor, 0, -0.5, 0);                                                           // bracera
+        for (let i = 0; i < 5; i++) spk(el, 0, -0.3 - i * 0.1, 0, side * (1 + (i % 2)), 0.2, (i - 2) * 0.5, 0.45 + (i % 3) * 0.15, 0.025);
+        const hand = T(el, S(0.17, 16, 12), flat(0x1a1a1c, { roughness: 0.6 }), 0, -1.15, 0, 1, 1.2, 0.8);
+        sh.rotation.set(0.05, 0, side * 0.12); el.rotation.x = -0.25;
+        return { sh, el };
+    }
+    const armL = arm(-1), armR = arm(1);
+
+    // ----- piernas + botas -----
+    const legs = [];
+    for (const s of [-1, 1]) {
+        const hip = new THREE.Group(); hip.position.set(s * 0.35, 2.05, 0); rig.add(hip);
+        T(hip, new THREE.CapsuleGeometry(0.27, 0.8, 8, 18), cloth, 0, -0.5, 0);
+        T(hip, B(0.5, 0.55, 0.45), armor, 0, -0.55, -0.02);
+        const kn = new THREE.Group(); kn.position.set(0, -1.05, 0); hip.add(kn);
+        T(kn, S(0.27, 16, 12), armor, 0, 0, -0.08, 1, 0.9, 0.7);
+        T(kn, new THREE.CapsuleGeometry(0.23, 0.7, 8, 18), cloth, 0, -0.55, 0);
+        T(kn, new THREE.CylinderGeometry(0.28, 0.3, 0.6, 18), flat(0x16140f, { roughness: 0.6 }), 0, -0.9, 0);   // caña de la bota
+        T(kn, S(0.3, 18, 12), flat(0x16140f, { roughness: 0.55 }), 0, -1.22, -0.14, 1, 0.5, 1.7);
+        legs.push({ hip, kn, s });
+        m.legs.push({ group: hip, phase: s > 0 ? 0 : Math.PI });
+    }
+    rig.scale.setScalar(1.2);
+    m.armsAnimated = true;
+    m.anim.push((t, dt, moving) => {
+        const w = t * 8;
+        torso.rotation.x = -0.08 + (moving ? Math.sin(w * 2) * 0.02 : Math.sin(t * 1.4) * 0.01);
+        head.rotation.y = Math.sin(t * 0.8) * 0.12; head.rotation.z = Math.sin(t * 1.1) * 0.03;
+        armL.sh.rotation.x = 0.05 + (moving ? Math.sin(w + Math.PI) * 0.4 : Math.sin(t * 1.3) * 0.02);
+        armR.sh.rotation.x = 0.05 + (moving ? Math.sin(w) * 0.4 : Math.sin(t * 1.3 + 1) * 0.02);
+        legs.forEach((l, i) => { l.kn.rotation.x = moving ? Math.max(0, Math.sin(w + (i ? Math.PI : 0) + 1.2)) * 0.7 : 0.05; });
+        rig.position.y = moving ? Math.abs(Math.sin(w)) * 0.07 : 0;
+        spikes.forEach((s, i) => { s.scale.y = 1 + Math.sin(t * 1.5 + i) * 0.015; });
     });
 };
 

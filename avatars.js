@@ -48,13 +48,21 @@ const paintCanvasBag = (g, w, h) => { paint.cloth({ base: '#6a5a2e', weave: 80, 
 const paintTie = (g, w, h) => { g.fillStyle = '#8a1620'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(255,255,255,0.18)'; g.lineWidth = w * 0.04; for (let i = -h; i < w; i += w * 0.2) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + h, h); g.stroke(); } };
 const paintCase = (g, w, h) => { g.fillStyle = '#3a2412'; g.fillRect(0, 0, w, h); for (let i = 0; i < 20; i++) blob(g, rnd(w), rnd(h), w * rnd(0.05, 0.2), '0,0,0', rnd(0.08, 0.25)); scratches(g, w, h, '200,170,120', 20, 0.3); g.fillStyle = '#c9a43a'; g.fillRect(w * 0.45, h * 0.4, w * 0.1, h * 0.12); grain(g, w, h, 14); };
 
+const paintBlazer = (g, w, h) => { paint.cloth({ base: '#6e7074', line: 'rgba(0,0,0,0.1)', stain: '20,20,20', weave: 80, tears: true })(g, w, h); for (let i = 0; i < 10; i++) blob(g, rnd(w), rnd(h), w * rnd(0.04, 0.12), '90,20,15', rnd(0.12, 0.3)); };
+const paintBlouse = (g, w, h) => { g.fillStyle = '#e6e2da'; g.fillRect(0, 0, w, h); for (let i = 0; i < 24; i++) blob(g, rnd(w), rnd(h), w * rnd(0.04, 0.14), rnd() > 0.5 ? '120,20,18' : '110,100,90', rnd(0.15, 0.4)); scratches(g, w, h, '60,40,30', 22, 0.4); grain(g, w, h, 14); };
+const paintJacketDark = (g, w, h) => { paint.cloth({ base: '#2e342a', line: 'rgba(0,0,0,0.18)', stain: '10,15,5', weave: 70, tears: true })(g, w, h); };
+const camoMat = (key, cols) => () => smat(key, paint.camo({ colors: cols }), { roughness: 0.95 });
 const SKINS = {
-    explorer: { skin: '#e8b890', torso: () => smat('sk.explorer', paint.cloth({ base: '#586238', stain: '30,30,10', weave: 60 }), { roughness: 1 }), pants: '#3a3a2a', pack: 'canvas', hat: 'headlamp', hair: '#5a3a20' },
-    business: { skin: '#e0b090', torso: () => smat('sk.business', paint.stripes({ base: '#1a1d2e', line: 'rgba(255,255,255,0.14)', count: 36 }), { roughness: 0.8 }), pants: '#161826', hat: 'none', tie: true, case: true, hair: '#2a1a10', pantsStripe: true },
-    tactical: { skin: '#d8a880', torso: () => smat('sk.tactical', paint.camo({ colors: ['#4d5a38', '#2f3a22', '#6a6a48', '#1e2616'] }), { roughness: 0.9 }), pants: '#2f3a22', hat: 'helmet', vest: true },
-    survivor: { skin: '#c89a74', torso: () => smat('sk.survivor', paintPatches, { roughness: 0.75, bump: 0.3 }), pants: '#2a2018', hat: 'none', scarf: true, spikes: true, hair: '#1a1008' },
+    // explorer / survivor: hombre con chamarra oscura, chaleco táctico, mochila y pantalón camuflado (fotos 1 y 2)
+    explorer: { skin: '#e2b894', torso: () => smat('sk.explorer', paintJacketDark, { roughness: 1, bump: 0.4 }), pants: '#4a4a36', pantsTex: camoMat('sk.pants.camo1', ['#6a6648', '#4a4a34', '#2c2c20', '#7a7458']), pack: 'canvas', hat: 'none', vest: true, hair: '#2a2a20' },
+    survivor: { skin: '#dcb090', torso: () => smat('sk.survivor', paintJacketDark, { roughness: 1, bump: 0.4 }), pants: '#4a4a36', pantsTex: camoMat('sk.pants.camo2', ['#585a44', '#3a3a2c', '#25251c', '#6a6a50']), pack: 'small', hat: 'none', vest: true, hair: '#3a4a36', scarf: true },
+    // business: saco gris desgastado, camisa abierta, corbata floja (foto 3)
+    business: { skin: '#e4bd9c', torso: () => smat('sk.business', paintBlazer, { roughness: 0.9, bump: 0.5 }), pants: '#1c1c20', hat: 'none', tie: true, shirt: true, case: true, hair: '#b49a68' },
+    // scientist: blusa blanca rota con sangre, falda negra, cabello rizado, bolso (foto 4)
+    scientist: { skin: '#eac2a4', torso: () => smat('sk.scientist', paintBlouse, { roughness: 0.95, bump: 0.4 }), pants: '#14141a', hat: 'none', skirt: true, bareLegs: true, curls: true, pack: 'bag', hair: '#6a3a24' },
+    // tactical: uniforme verde, casco con barbiquejo, mochila (foto 5)
+    tactical: { skin: '#d8a880', torso: () => smat('sk.tactical', paint.camo({ colors: ['#6a6e4a', '#4a5034', '#7a7e5a', '#383c28'] }), { roughness: 0.9, bump: 0.4 }), pants: '#4a5034', pantsTex: camoMat('sk.pants.camo3', ['#6a6e4a', '#4a5034', '#7a7e5a', '#383c28']), hat: 'helmet', vest: true, pack: 'canvas', hair: '#3a2a1a' },
     scavenger: { skin: '#c8a080', torso: () => smat('sk.scavenger', paintRags, { roughness: 1 }), pants: '#3a3020', hat: 'goggles', pack: 'trash', axe: true, hair: '#4a3820' },
-    scientist: { skin: '#f0c8a8', torso: () => smat('sk.scientist', paintLab, { roughness: 0.9 }), pants: '#2a2e3a', hat: 'glasses', pack: 'small', gloves: true, hair: '#3a2a1a' },
 };
 
 export function createAvatar(skinType, shadows = true) {
@@ -62,7 +70,7 @@ export function createAvatar(skinType, shadows = true) {
     const g = new THREE.Group();
     const skin = smat(`sk.skin.${cfg.skin}`, paintSkin(cfg.skin), { roughness: 0.7 });
     const cloth = cfg.torso();
-    const pants = smat('sk.pants.' + cfg.pants, paint.cloth({ base: cfg.pants, weave: 70, stain: '0,0,0' }), { roughness: 0.95 });
+    const pants = cfg.bareLegs ? skin : cfg.pantsTex ? cfg.pantsTex() : smat('sk.pants.' + cfg.pants, paint.cloth({ base: cfg.pants, weave: 70, stain: '0,0,0' }), { roughness: 0.95 });
 
     // cabeza + cara
     const head = put(g, S(0.3, 48, 32), skin, 0, 1.72, 0); head.scale.set(0.95, 1.08, 1);
@@ -72,6 +80,10 @@ export function createAvatar(skinType, shadows = true) {
 
     // torso
     const torso = put(g, new THREE.CapsuleGeometry(0.3, 0.55, 10, 28), cloth, 0, 1.0, 0); torso.scale.set(1, 1, 0.78);
+    if (cfg.shirt) put(g, B(0.2, 0.55, 0.02), flat(0xe8e4dc, { roughness: 0.9 }), 0, 1.16, -0.268);
+    if (cfg.skirt) { const sk = put(g, C(0.34, 0.46, 0.5, 32), flat(0x101014, { roughness: 0.9 }), 0, 0.62, 0); sk.scale.set(1, 1, 0.85); }
+    if (cfg.curls) for (let i = 0; i < 22; i++) { const a2 = (i / 22) * Math.PI * 2, rr = 0.27 + (i % 3) * 0.03; put(g, S(0.11, 14, 10), flat(new THREE.Color(cfg.hair).getHex(), { roughness: 1 }), Math.cos(a2) * rr, 1.74 + (i % 4) * 0.07, Math.sin(a2) * rr * 0.95 + 0.04); }
+    if (cfg.curls) put(g, S(0.3, 24, 16), flat(new THREE.Color(cfg.hair).getHex(), { roughness: 1 }), 0, 1.86, 0.05).scale.set(1, 0.7, 1);
     if (cfg.tie) { put(g, B(0.1, 0.55, 0.02), smat('sk.tie', paintTie, {}, { size: 128 }), 0, 1.15, -0.3); put(g, S(0.06, 8, 6), flat(0x8a1620), 0, 1.43, -0.28); }
     if (cfg.vest) { put(g, B(0.56, 0.5, 0.1), flat(0x252a1c, { roughness: 0.7 }), 0, 1.12, -0.28); for (const x of [-0.15, 0, 0.15]) put(g, B(0.1, 0.16, 0.06), flat(0x3a4028), x, 1.1, -0.35); }
     if (cfg.scarf) { put(g, new THREE.TorusGeometry(0.19, 0.07, 14, 36), flat(0x9a2a20, { roughness: 1 }), 0, 1.46, 0).rotation.x = Math.PI / 2; put(g, B(0.1, 0.4, 0.04), flat(0x9a2a20, { roughness: 1 }), 0.1, 1.28, -0.22); }
@@ -86,6 +98,7 @@ export function createAvatar(skinType, shadows = true) {
     // mochilas
     if (cfg.pack === 'canvas') { put(g, B(0.46, 0.62, 0.24), smat('sk.canvas', paintCanvasBag, { roughness: 1 }), 0, 1.05, 0.32); put(g, C(0.1, 0.1, 0.5, 10), flat(0x3a3a2a), 0, 0.78, 0.36).rotation.z = Math.PI / 2; }
     if (cfg.pack === 'trash') { put(g, S(0.3, 12, 10), smat('sk.trash', paintTrash, { roughness: 0.25, metalness: 0.1 }), 0, 0.95, 0.38).scale.set(1, 1.2, 0.9); put(g, CONE0(), flat(0x16181a), 0, 1.35, 0.38); }
+    if (cfg.pack === 'bag') { put(g, B(0.34, 0.26, 0.12), flat(0x5a3a22, { roughness: 0.8 }), 0.42, 0.62, 0.12); put(g, new THREE.TorusGeometry(0.34, 0.012, 6, 24, Math.PI), flat(0x3a2414), 0.1, 1.2, 0.02).rotation.set(0, 0, -0.4); }
     if (cfg.pack === 'small') { put(g, B(0.36, 0.42, 0.2), flat(0x2a6a5a, { roughness: 0.8 }), 0, 1.05, 0.31); put(g, C(0.03, 0.03, 0.3, 6), flat(0xcccccc, { metalness: 0.8 }), 0.12, 1.4, 0.34); }
     if (cfg.case) { put(g, B(0.1, 0.34, 0.46), smat('sk.case', paintCase, { roughness: 0.6 }), -0.48, 0.45, 0); put(g, new THREE.TorusGeometry(0.07, 0.012, 6, 10, Math.PI), flat(0x222222), -0.48, 0.64, 0); }
     if (cfg.axe) { const ax = new THREE.Group(); ax.position.set(0.5, 0.55, -0.05); ax.rotation.z = 0.15; g.add(ax); put(ax, C(0.025, 0.03, 0.9, 6), flat(0x6a4a2a), 0, 0.15, 0); put(ax, B(0.28, 0.2, 0.04), flat(0x8a8a90, { metalness: 0.8, roughness: 0.4 }), 0.12, 0.52, 0); }
