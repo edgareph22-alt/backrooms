@@ -8,7 +8,7 @@ const matCache = new Map();
 
 // game.js lo llama con el tamaño de textura de la calidad elegida (LOW 512 / MEDIUM 1024 / HIGH 2048)
 export function setCreatureDetail(px) {
-    detail = Math.max(256, Math.min(1024, ((px | 0) || 512) >> 1 << 1));
+    detail = ((px | 0) || 512) <= 512 ? 1024 : 2048;   // caras y calcomanías: nítidas incluso en calidad baja
 }
 
 // ---- azar con semilla: cada textura se ve igual en todos los dispositivos / sesiones ----
@@ -37,18 +37,37 @@ export function tex(key, painter, o = {}) {
     return t;
 }
 
+function heightMap(map, k) {
+    const src = map.image, w = src.width, h = src.height;
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'); g.drawImage(src, 0, 0);
+    const img = g.getImageData(0, 0, w, h), d = img.data;
+    R = mulberry(hash('h' + k));
+    for (let i = 0; i < d.length; i += 4) {
+        const lum = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11);
+        const v = Math.max(0, Math.min(255, lum * 0.55 + 70 + (R() - 0.5) * 90));
+        d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+    }
+    R = Math.random;
+    g.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = map.wrapS; t.anisotropy = 4;
+    return t;
+}
+
 // Material con textura: opts = { roughness, metalness, emissive, emissiveIntensity, bump, color, side, transparent }
 export function smat(key, painter, opts = {}, texOpts = {}) {
-    const size = texOpts.size || detail;
+    const size = texOpts.size || Math.min(detail, 1024);
     const k = `${key}@${size}`;
     if (matCache.has(k)) return matCache.get(k);
-    const map = tex(key, painter, texOpts);
+    const map = tex(key, painter, { ...texOpts, size });
     const m = new THREE.MeshStandardMaterial({
         map, roughness: opts.roughness ?? 0.85, metalness: opts.metalness ?? 0,
         color: opts.color ?? 0xffffff, side: opts.side ?? THREE.FrontSide,
         transparent: !!opts.transparent
     });
-    if (opts.bump) { m.bumpMap = map; m.bumpScale = opts.bump; }
+    // Relieve real: altura sacada de la textura + ruido fino (poros, tejido), no solo el color
+    m.bumpMap = heightMap(map, k); m.bumpScale = (opts.bump ?? 0.25) * 1.6;
     if (opts.emissive !== undefined) { m.emissive = new THREE.Color(opts.emissive); m.emissiveIntensity = opts.emissiveIntensity ?? 1; if (opts.emissiveMap) m.emissiveMap = opts.emissiveMap; }
     matCache.set(k, m);
     return m;

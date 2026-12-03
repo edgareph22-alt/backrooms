@@ -14,8 +14,8 @@ const FREEZE_KEEP = 0.68;        // una vez congelado, aguanta hasta ~47° (evit
 // ---------------------------------------------------------------
 // Atajos de geometría
 // ---------------------------------------------------------------
-const S = (r, w = 24, h = 16) => new THREE.SphereGeometry(r, w, h);
-const C = (rt, rb, h, seg = 12) => new THREE.CylinderGeometry(rt, rb, h, seg);
+const S = (r, w = 40, h = 28) => new THREE.SphereGeometry(r, w, h);
+const C = (rt, rb, h, seg = 20) => new THREE.CylinderGeometry(rt, rb, h, seg);
 const B = (x, y, z) => new THREE.BoxGeometry(x, y, z);
 const CONE = (r, h, seg = 8) => new THREE.ConeGeometry(r, h, seg);
 
@@ -382,7 +382,7 @@ BUILDERS.skinny = (m) => {
     const nails = flat(0x2a2218, { roughness: 0.5 });
     const torso = put(rig, S(1, 24, 20), flesh, 0, 3.0, 0); torso.scale.set(0.5, 1.45, 0.3);
     faceDecal(torso, 1, tex('skinny.ribs', paintRibs, { clamp: true }), { wide: 1.5, tall: 1.9, shift: 0 });
-    put(rig, S(0.32, 14, 10), flesh, 0, 1.55, 0).scale.set(1.2, 0.8, 0.8);    // cadera
+    put(rig, S(0.32, 20, 14), flesh, 0, 1.55, 0).scale.set(1.2, 0.8, 0.8);    // cadera
     put(rig, C(0.13, 0.17, 0.6, 8), flesh, 0, 4.4, 0.03);                      // cuello
     const head = put(rig, S(0.46, 32, 22), flesh, 0, 4.85, 0); head.scale.set(0.8, 1.3, 0.88);
     faceDecal(head, 0.46, tex('skinny.face', faceSkinny), { wide: 2.0, tall: 1.55, shift: 0.05 });
@@ -414,7 +414,7 @@ BUILDERS.dj = (m) => {
         const cup = put(head, C(0.3, 0.3, 0.22, 16), dark, s * 0.76, 0.02, 0); cup.rotation.z = Math.PI / 2;
         put(head, C(0.2, 0.2, 0.06, 16), glow(0x44ddff), s * 0.88, 0.02, 0).rotation.z = Math.PI / 2;
         put(head, C(0.025, 0.025, 0.7, 6), dark, s * 0.4, 0.85, 0.05).rotation.z = -s * 0.25;
-        put(head, S(0.07, 10, 8), glow(0xff5ad8), s * 0.52, 1.18, 0.05);
+        put(head, S(0.07, 20, 14), glow(0xff5ad8), s * 0.52, 1.18, 0.05);
     }
     const wood = smat('dj.wood', paintWood, { roughness: 0.7 });
     put(rig, B(2.4, 0.16, 1.2), wood, 0, 1.35, -1.25);
@@ -425,7 +425,7 @@ BUILDERS.dj = (m) => {
     const discs = [-0.75, 0.75].map(x => put(rig, C(0.45, 0.45, 0.04, 28), vinyl, x, 1.45, -1.25));
     for (const s of [-1, 1]) {
         const arm = new THREE.Group(); arm.position.set(s * 0.85, 2.7, -0.05); arm.rotation.x = 1.0; arm.rotation.z = s * 0.1; rig.add(arm);
-        put(arm, C(0.14, 0.1, 1.7, 8), skin, 0, -0.85, 0); put(arm, S(0.16, 10, 8), skin, 0, -1.75, 0);
+        put(arm, C(0.14, 0.1, 1.7, 8), skin, 0, -0.85, 0); put(arm, S(0.16, 20, 14), skin, 0, -1.75, 0);
         m.arms.push({ group: arm, phase: s > 0 ? 0 : Math.PI, base: 1.0, amp: 0.25 });
     }
     for (const s of [-1, 1]) { const leg = limb(rig, skin, 1.2, 0.17, 0.13, s * 0.4, 1.35, 0.2); foot(leg, skin, 1.2, 0.12); m.legs.push({ group: leg, phase: s > 0 ? 0 : Math.PI }); }
@@ -443,22 +443,22 @@ BUILDERS.berserker = (m) => {
     const cloth = smat('berserker.pants', paint.cloth({ base: '#2b2420', stain: '60,0,0', tears: true }), { roughness: 1 });
     const metal = smat('berserker.metal', paint.metal({ base: '#55585d', rust: '120,50,20' }), { roughness: 0.45, metalness: 0.7 });
     const torso = put(rig, S(1, 28, 20), flesh, 0, 3.0, 0); torso.scale.set(1.2, 1.5, 0.82);
-    put(rig, S(0.55, 16, 12), metal, -1.0, 4.15, 0.05).scale.set(1.2, 0.6, 1);              // hombrera
+    put(rig, S(0.55, 20, 14), metal, -1.0, 4.15, 0.05).scale.set(1.2, 0.6, 1);              // hombrera
     for (let i = 0; i < 4; i++) put(rig, CONE(0.1, 0.34, 6), metal, -1.0 + (i - 1.5) * 0.18, 4.45, 0.0);
     put(rig, C(0.95, 0.85, 0.5, 14), cloth, 0, 1.75, 0);                                     // cinturón/pantalón
     const head = put(rig, S(0.64, 32, 24), flesh, 0, 4.55, -0.1); head.scale.set(1, 1.05, 1);
     faceDecal(head, 0.64, tex('berserker.face', faceBerserker), { wide: 2.0, tall: 1.55, glowMap: tex('berserker.glow', glowBerserker), glowColor: 0xff3020, glowIntensity: 1.6, roughness: 0.45 });
-    put(rig, S(0.5, 12, 10), glow(0xff2010, 0.0), 0, 0, 0).visible = false;
+    put(rig, S(0.5, 20, 14), glow(0xff2010, 0.0), 0, 0, 0).visible = false;
     for (const s of [-1, 1]) {
         const leg = limb(rig, cloth, 1.7, 0.36, 0.25, s * 0.55, 1.7, 0); foot(leg, cloth, 1.7, 0.24);
         m.legs.push({ group: leg, phase: s > 0 ? 0 : Math.PI });
     }
-    const armL = limb(rig, flesh, 2.2, 0.3, 0.22, -1.25, 3.7, 0, 0.12, -0.15); put(armL, S(0.3, 12, 10), flesh, 0, -2.25, 0);
+    const armL = limb(rig, flesh, 2.2, 0.3, 0.22, -1.25, 3.7, 0, 0.12, -0.15); put(armL, S(0.3, 20, 14), flesh, 0, -2.25, 0);
     m.arms.push({ group: armL, phase: 0, base: -0.15, amp: 0.4 });
     const armR = new THREE.Group(); armR.position.set(1.25, 3.7, 0); armR.rotation.set(0.5, 0, 0.3); rig.add(armR);
     put(armR, C(0.3, 0.22, 2.2, 10), flesh, 0, -1.1, 0);
     const bat = new THREE.Group(); bat.position.set(0, -2.2, 0); bat.rotation.set(-0.5, 0, -0.3); armR.add(bat);
-    put(armR, S(0.3, 12, 10), flesh, 0, -2.25, 0);
+    put(armR, S(0.3, 20, 14), flesh, 0, -2.25, 0);
     put(bat, C(0.38, 0.1, 2.9, 12), smat('berserker.bat', paintBat, { roughness: 0.85, bump: 0.5 }), 0, 1.1, 0);
     for (let i = 0; i < 9; i++) { const a = i * 1.9, y = 0.7 + i * 0.22; put(bat, CONE(0.04, 0.3, 5), metal, Math.cos(a) * 0.3, y, Math.sin(a) * 0.3).rotation.set(Math.sin(a) * 1.4, 0, -Math.cos(a) * 1.4); }
     m.anim.push((t) => {
@@ -480,21 +480,21 @@ BUILDERS.barista = (m) => {
     const headG = new THREE.Group(); headG.position.set(0, 3.35, 0.2); rig.add(headG);
     const head = put(headG, S(0.62, 28, 22), stalk); head.scale.set(1, 1.05, 1);
     faceDecal(head, 0.62, tex('barista.face', faceBarista), { wide: 1.95, tall: 1.5 });
-    const cap = put(headG, S(1.05, 36, 20, 0, Math.PI * 2, 0, Math.PI * 0.5), smat('barista.cap', paintCap, { roughness: 0.55, bump: 0.3 }), 0, 0.22, 0); cap.scale.set(1, 0.72, 1);
+    const cap = put(headG, new THREE.SphereGeometry(1.05, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.5), smat('barista.cap', paintCap, { roughness: 0.55, bump: 0.3 }), 0, 0.22, 0); cap.scale.set(1, 0.72, 1);
     put(headG, C(1.02, 1.0, 0.12, 24), flat(0xe9ddc0), 0, 0.2, 0);
     for (const s of [-1, 1]) {
         const arm = new THREE.Group(); arm.position.set(s * 0.82, 2.55, 0.05); arm.rotation.set(1.15, 0, s * 0.18); rig.add(arm);
-        put(arm, C(0.17, 0.13, 1.7, 8), shirt, 0, -0.85, 0); put(arm, S(0.19, 10, 8), stalk, 0, -1.75, 0);
+        put(arm, C(0.17, 0.13, 1.7, 8), shirt, 0, -0.85, 0); put(arm, S(0.19, 20, 14), stalk, 0, -1.75, 0);
         m.arms.push({ group: arm, phase: s > 0 ? 0 : Math.PI, base: 1.15, amp: 0.1 });
     }
     // carrito de café
     put(rig, B(2.6, 1.3, 1.5), metal, 0, 0.95, -1.35);
     put(rig, B(2.75, 0.1, 1.65), flat(0xd8d2c0, { metalness: 0.6, roughness: 0.3 }), 0, 1.65, -1.35);
-    for (const x of [-1.0, 1.0]) for (const z of [-0.8, -1.9]) put(rig, C(0.2, 0.2, 0.1, 14), dark, x, 0.2, z).rotation.z = Math.PI / 2;
+    for (const x of [-1.0, 1.0]) for (const z of [-0.8, -1.9]) put(rig, C(0.2, 0.2, 0.1, 28), dark, x, 0.2, z).rotation.z = Math.PI / 2;
     const cup = flat(0xf4f0e6, { roughness: 0.4 });
     for (const x of [-0.7, 0, 0.7]) { put(rig, C(0.2, 0.15, 0.36, 12), cup, x, 1.88, -1.3); put(rig, C(0.17, 0.17, 0.02, 12), flat(0x2a1208), x, 2.07, -1.3); }
     const steam = [];
-    for (let i = 0; i < 6; i++) { const p = put(rig, S(0.15, 8, 6), glow(0xffffff, 0.22), -0.7 + (i % 3) * 0.7, 2.2, -1.3); p.userData.o = i; steam.push(p); p.castShadow = false; }
+    for (let i = 0; i < 6; i++) { const p = put(rig, S(0.15, 20, 14), glow(0xffffff, 0.22), -0.7 + (i % 3) * 0.7, 2.2, -1.3); p.userData.o = i; steam.push(p); p.castShadow = false; }
     for (const s of [-1, 1]) { const leg = limb(rig, dark, 0.9, 0.2, 0.17, s * 0.33, 0.9, 0.15); m.legs.push({ group: leg, phase: s > 0 ? 0 : Math.PI }); }
     m.anim.push((t) => {
         headG.rotation.z = Math.sin(t * 1.5) * 0.08;
@@ -520,7 +520,7 @@ BUILDERS.cloak = (m) => {
     const lan = new THREE.Group(); lan.position.set(1.1, 2.9, -0.8); rig.add(lan);
     put(lan, C(0.01, 0.01, 0.5, 4), flat(0x333333), 0, 0.25, 0);
     put(lan, C(0.2, 0.2, 0.42, 8), flat(0x2a2a2e, { metalness: 0.8, roughness: 0.4, opacity: 0.9 }), 0, -0.1, 0);
-    const flame = put(lan, S(0.14, 10, 8), glow(0xffaa20), 0, -0.08, 0);
+    const flame = put(lan, S(0.14, 20, 14), glow(0xffaa20), 0, -0.08, 0);
     const sleeve = put(rig, C(0.22, 0.16, 1.6, 8), cloth, 0.95, 3.35, -0.35); sleeve.rotation.set(-0.7, 0, -0.55);
     const light = new THREE.PointLight(0xffaa00, 2, 7); light.position.set(0, 3.5, -1); rig.add(light);
     m.anim.push((t) => {
@@ -570,7 +570,7 @@ BUILDERS.slender = (m) => {
         put(arm, C(0.11, 0.09, 2.6, 8), suit, 0, -1.3, 0);
         const fore = new THREE.Group(); fore.position.set(0, -2.6, 0); fore.rotation.x = -0.2; arm.add(fore);
         put(fore, C(0.09, 0.07, 2.4, 8), suit, 0, -1.2, 0);
-        put(fore, S(0.11, 10, 8), skin, 0, -2.45, 0).scale.set(1, 1.7, 0.6);
+        put(fore, S(0.11, 20, 14), skin, 0, -2.45, 0).scale.set(1, 1.7, 0.6);
         m.arms.push({ group: arm, phase: s > 0 ? 0 : Math.PI });
     }
     const tent = [];
@@ -579,7 +579,7 @@ BUILDERS.slender = (m) => {
         const seg1 = put(g, C(0.05, 0.035, 2.4, 6), flat(0x050507), 0, -1.2, 0); const g2 = new THREE.Group(); g2.position.set(0, -2.4, 0); g.add(g2);
         put(g2, C(0.035, 0.015, 2.0, 6), flat(0x050507), 0, -1.0, 0); g.rotation.set(0.9 + i * 0.1, 0, (i - 1.5) * 0.4); tent.push([g, g2]);
     }
-    for (const s of [-1, 1]) { const leg = limb(rig, suit, 2.0, 0.18, 0.13, s * 0.3, 1.95, 0); foot(leg, flat(0x050505), 2.0, 0.12); put(leg, S(0.2, 10, 8), flat(0x050505), 0, -2.0, -0.12); m.legs.push({ group: leg, phase: s > 0 ? 0 : Math.PI }); }
+    for (const s of [-1, 1]) { const leg = limb(rig, suit, 2.0, 0.18, 0.13, s * 0.3, 1.95, 0); foot(leg, flat(0x050505), 2.0, 0.12); put(leg, S(0.2, 20, 14), flat(0x050505), 0, -2.0, -0.12); m.legs.push({ group: leg, phase: s > 0 ? 0 : Math.PI }); }
     m.anim.push((t) => {
         head.rotation.z = Math.sin(t * 0.7) * 0.1; head.rotation.y = Math.sin(t * 0.5) * 0.15;
         tent.forEach(([a, b], i) => { a.rotation.z = (i - 1.5) * 0.4 + Math.sin(t * 1.6 + i) * 0.18; b.rotation.z = Math.sin(t * 2.2 + i) * 0.35; });
