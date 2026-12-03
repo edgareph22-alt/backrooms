@@ -106,7 +106,8 @@ const MONSTERS = {
     barista: { name: "Barista Café", cost: 500, icon: "🍄" },
     cloak: { name: "El Caminante", cost: 600, icon: "👻" },
     shadow: { name: "Sombra", cost: 700, icon: "🌑" },
-    slender: { name: "Slender", cost: 800, icon: "🕴️" }
+    slender: { name: "Slender", cost: 800, icon: "🕴️" },
+    minimini: { name: "Mini Mini", cost: 900, icon: "🤡" }
 };
 
 function renderMonsterShop(data) {

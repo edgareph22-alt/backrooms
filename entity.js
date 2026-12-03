@@ -6,7 +6,7 @@ import { tex, smat, flat, glow, paint, put, faceDecal, blob, grain, veins, scrat
 //  Estos monstruos se congelan mientras los miras de frente (y sin paredes de por medio).
 //  Quita un nombre de la lista si quieres que ese monstruo te persiga aunque lo mires.
 // ===============================================================
-export const STARE_FREEZE = new Set(['balloon', 'cat', 'smiler', 'skinny', 'dj', 'berserker', 'barista', 'cloak', 'shadow', 'slender']);
+export const STARE_FREEZE = new Set(['balloon', 'cat', 'smiler', 'skinny', 'dj', 'berserker', 'barista', 'cloak', 'shadow', 'slender', 'minimini']);
 const FREEZE_DISTANCE = 45;      // a qué distancia funciona el "mirar"
 const FREEZE_ENTER = 0.80;       // coseno del ángulo para congelarse (~37° del centro de la mira)
 const FREEZE_KEEP = 0.68;        // una vez congelado, aguanta hasta ~47° (evita parpadeos)
@@ -537,6 +537,130 @@ BUILDERS.berserker = (m) => {
         aura.intensity = 0.65 + Math.sin(t * 5) * 0.1;
     });
     m.armsAnimated = true;
+};
+
+function faceClown(g, w, h) {
+    g.clearRect(0, 0, w, h);
+    // maquillaje blanco con grietas y mugre
+    const grd = g.createRadialGradient(w * 0.5, h * 0.5, w * 0.05, w * 0.5, h * 0.5, w * 0.6);
+    grd.addColorStop(0, 'rgba(246,244,238,1)'); grd.addColorStop(1, 'rgba(200,196,186,1)');
+    g.fillStyle = grd; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 40; i++) blob(g, rnd(w), rnd(h), w * rnd(0.02, 0.08), '120,110,100', rnd(0.05, 0.14));
+    scratches(g, w, h, '90,80,80', 26, 0.35);
+    // cejas azules caídas (tristes)
+    g.strokeStyle = '#1c3fb0'; g.lineWidth = w * 0.022; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(w * 0.17, h * 0.3); g.quadraticCurveTo(w * 0.3, h * 0.2, w * 0.43, h * 0.34); g.stroke();
+    g.beginPath(); g.moveTo(w * 0.83, h * 0.3); g.quadraticCurveTo(w * 0.7, h * 0.2, w * 0.57, h * 0.34); g.stroke();
+    // ojos negros hundidos con aros oscuros
+    for (const sx of [0.31, 0.69]) {
+        blob(g, sx * w, h * 0.43, w * 0.17, '20,10,30', 0.55);
+        ell(g, sx * w, h * 0.43, w * 0.07, h * 0.085, '#0a0608');
+        ell(g, sx * w - w * 0.012, h * 0.41, w * 0.014, h * 0.02, 'rgba(255,255,255,0.8)');
+    }
+    // mejillas sucias
+    blob(g, w * 0.2, h * 0.64, w * 0.1, '150,60,60', 0.25); blob(g, w * 0.8, h * 0.64, w * 0.1, '150,60,60', 0.25);
+    // boca triste, labios rojos descoloridos
+    g.strokeStyle = '#a01822'; g.lineWidth = w * 0.03; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(w * 0.34, h * 0.86); g.quadraticCurveTo(w * 0.5, h * 0.74, w * 0.66, h * 0.86); g.stroke();
+    g.strokeStyle = '#3a0a0e'; g.lineWidth = w * 0.007;
+    g.beginPath(); g.moveTo(w * 0.34, h * 0.86); g.quadraticCurveTo(w * 0.5, h * 0.76, w * 0.66, h * 0.86); g.stroke();
+}
+
+BUILDERS.minimini = (m) => {
+    const rig = m.rig;
+    // Payaso azul a gatas (referencia: MINI MINI.EXE): ropa azul desgastada con flecos, gola negra, manos grises con garras
+    const blue = smat('mini.cloth', paint.cloth({ base: '#1b3fb8', line: 'rgba(0,0,60,0.18)', stain: '0,0,40', tears: true, weave: 64 }), { roughness: 0.95, bump: 0.7, side: THREE.DoubleSide });
+    const blueDark = smat('mini.cloth2', paint.cloth({ base: '#122a82', line: 'rgba(0,0,30,0.25)', stain: '0,0,20', tears: true, weave: 50 }), { roughness: 1, bump: 0.6, side: THREE.DoubleSide });
+    const gray = smat('mini.glove', paint.leather({ base: '#66666a' }), { roughness: 0.6, bump: 0.8 });
+    const claw = flat(0x2a2a2c, { roughness: 0.4 });
+    const skinW = smat('mini.skin', paint.flesh({ base: '#e8e6dc', alt: '#d2cfc4', blotch: '110,100,95', dark: '#6b655c', grain: 24 }), { roughness: 0.55, bump: 0.4 });
+    const patch = smat('mini.patch', paint.metal({ base: '#3c3d42', rust: '60,50,40' }), { roughness: 0.6, metalness: 0.3, bump: 0.5 });
+    const ruffM = flat(0x0b1030, { roughness: 0.8 });
+
+    // ---- tronco: masa grande y encorvada, horizontal ----
+    const body = new THREE.Group(); body.position.set(0, 2.2, 0.35); rig.add(body);
+    const torso = put(body, S(1, 40, 28), blue, 0, 0, 0); torso.scale.set(1.55, 1.15, 2.3);
+    const hump = put(body, S(1, 28, 20), blueDark, 0, 0.55, 0.9); hump.scale.set(1.2, 0.7, 1.3);
+    // faldón con flecos colgando por debajo
+    const fringes = [];
+    for (let i = 0; i < 34; i++) {
+        const a = (i / 34) * Math.PI * 2, rx = 1.45, rz = 2.1;
+        const len = 0.8 + (i % 4) * 0.25;
+        const f = put(body, B(0.22, len * 0.7, 0.02), blue, Math.cos(a) * rx, -0.95 - len * 0.35 + 0.2, Math.sin(a) * rz * 0.85);
+        f.rotation.y = -a; f.castShadow = false; fringes.push(f);
+    }
+    // parches grises con remaches
+    for (const [x, y, z, s] of [[-0.95, 0.2, -0.9, 1], [1.0, 0.1, 0.4, 0.8]]) {
+        const p = put(body, S(0.4, 20, 14), patch, x, y, z); p.scale.set(1, 0.9, 0.35); p.rotation.set(0.2, x > 0 ? 0.5 : -0.5, 0);
+        for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; put(body, S(0.03, 8, 6), claw, x + Math.cos(a) * 0.3 * s, y + Math.sin(a) * 0.3 * s, z + (x > 0 ? 0.1 : -0.1)); }
+    }
+
+    // ---- cabeza + gola ----
+    const headG = new THREE.Group(); headG.position.set(0, 2.9, -1.85); rig.add(headG);
+    const head = put(headG, S(0.55, 48, 32), skinW, 0, 0, 0); head.scale.set(0.95, 1.1, 1);
+    faceDecal(head, 0.55, tex('mini.face', faceClown), { wide: 2.1, tall: 1.7, shift: 0.0, roughness: 0.5 });
+    const nose = put(headG, S(0.12, 24, 18), flat(0xc41420, { roughness: 0.35 }), 0, -0.02, -0.57);
+    put(headG, S(0.34, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), flat(0x1c3fb0, { roughness: 0.9 }), 0, 0.5, 0.05).scale.set(0.9, 0.4, 0.9);   // mechón azul en la coronilla
+    for (const s of [-1, 1]) put(headG, S(0.12, 14, 10), skinW, s * 0.54, 0, 0.05).scale.set(0.5, 1, 0.8);   // orejas
+    // gola: anillo de pliegues oscuros alrededor del cuello
+    const ruff = new THREE.Group(); ruff.position.set(0, -0.62, 0.12); headG.add(ruff);
+    for (let layer = 0; layer < 2; layer++) for (let i = 0; i < 26; i++) {
+        const a = (i / 26) * Math.PI * 2 + layer * 0.12, rr = 0.78 + layer * 0.14;
+        const p = put(ruff, S(0.2, 14, 10), (i + layer) % 2 ? ruffM : blueDark, Math.cos(a) * rr, -0.12 - layer * 0.1, Math.sin(a) * rr);
+        p.scale.set(1, 0.45, 1.5); p.rotation.y = -a + Math.PI / 2; p.castShadow = false;
+    }
+    put(ruff, new THREE.TorusGeometry(0.72, 0.17, 14, 40), ruffM, 0, -0.05, 0).rotation.x = Math.PI / 2;
+    // flecos de la gola
+    for (let i = 0; i < 22; i++) { const a = (i / 22) * Math.PI * 2; const f = put(ruff, B(0.12, 0.4, 0.015), ruffM, Math.cos(a) * 1.0, -0.35, Math.sin(a) * 0.78); f.rotation.y = -a; f.castShadow = false; fringes.push(f); }
+
+    // ---- brazos largos apoyados en el piso (manos grises enormes) ----
+    function arm(side) {
+        const sh = new THREE.Group(); sh.position.set(side * 1.35, 2.55, -1.25); rig.add(sh);
+        put(sh, S(0.5, 24, 16), blue, 0, 0, 0);
+        const up = put(sh, new THREE.CapsuleGeometry(0.4, 1.0, 10, 22), blue, 0, -0.85, 0); up.scale.set(1, 1, 1);
+        const el = new THREE.Group(); el.position.set(0, -1.7, 0); sh.add(el);
+        put(el, S(0.38, 20, 14), blue, 0, 0, 0);
+        const lo = put(el, new THREE.CapsuleGeometry(0.34, 0.8, 10, 22), blue, 0, -0.7, 0);
+        // manga con flecos
+        for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; const f = put(el, B(0.1, 0.5, 0.015), blueDark, Math.cos(a) * 0.38, -1.3, Math.sin(a) * 0.38); f.rotation.y = -a; f.castShadow = false; fringes.push(f); }
+        const hand = new THREE.Group(); hand.position.set(0, -1.55, -0.05); el.add(hand);
+        put(hand, S(0.5, 28, 20), gray, 0, 0, 0).scale.set(1.0, 0.55, 1.25);
+        for (let f = 0; f < 4; f++) {
+            const fg = put(hand, new THREE.CapsuleGeometry(0.09, 0.45, 6, 12), gray, (f - 1.5) * 0.2, -0.05, -0.55); fg.rotation.x = Math.PI / 2 - 0.15;
+            put(hand, CONE(0.07, 0.3, 8), claw, (f - 1.5) * 0.2, -0.08, -0.95).rotation.x = -Math.PI / 2 - 0.1;
+        }
+        // brazo extendido hacia adelante y afuera (apoyo)
+        sh.rotation.set(-0.25, 0, side * 0.3); el.rotation.set(-0.5, 0, side * 0.12); hand.rotation.x = 0.8; hand.scale.setScalar(1.45);
+        return { sh, el, hand };
+    }
+    const armL = arm(-1), armR = arm(1);
+
+    // ---- piernas traseras, dobladas ----
+    const legs = [];
+    for (const s of [-1, 1]) {
+        const hip = new THREE.Group(); hip.position.set(s * 0.95, 2.1, 2.0); rig.add(hip);
+        put(hip, new THREE.CapsuleGeometry(0.46, 0.9, 10, 22), blue, 0, -0.55, 0.15);
+        const kn = new THREE.Group(); kn.position.set(0, -1.15, 0.3); hip.add(kn);
+        put(kn, S(0.42, 20, 14), patch, 0, 0, 0).scale.set(1, 1, 0.7);
+        put(kn, new THREE.CapsuleGeometry(0.36, 0.8, 10, 22), blue, 0, -0.55, 0.1);
+        for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; const f = put(kn, B(0.1, 0.5, 0.015), blueDark, Math.cos(a) * 0.4, -1.2, Math.sin(a) * 0.4 + 0.1); f.rotation.y = -a; f.castShadow = false; fringes.push(f); }
+        put(kn, S(0.4, 20, 14), gray, 0, -1.05, -0.2).scale.set(1, 0.5, 1.4);
+        hip.rotation.x = 0.35; kn.rotation.x = -0.4;
+        legs.push({ hip, kn, s });
+    }
+    rig.scale.setScalar(1.25);
+    m.armsAnimated = true;
+    m.anim.push((t, dt, moving) => {
+        const w = t * 6;
+        body.position.y = 2.2 + (moving ? Math.abs(Math.sin(w)) * 0.1 : Math.sin(t * 1.4) * 0.04);
+        body.rotation.z = moving ? Math.sin(w) * 0.05 : 0;
+        headG.position.y = 2.9 + (moving ? Math.sin(w * 2) * 0.05 : Math.sin(t * 1.4) * 0.04);
+        headG.rotation.z = Math.sin(t * 1.1) * 0.08; headG.rotation.y = Math.sin(t * 0.6) * 0.15;
+        armL.sh.rotation.x = -0.25 + (moving ? Math.sin(w) * 0.35 : Math.sin(t * 1.2) * 0.02);
+        armR.sh.rotation.x = -0.25 + (moving ? Math.sin(w + Math.PI) * 0.35 : Math.sin(t * 1.2 + 1) * 0.02);
+        legs.forEach((l, i) => { l.hip.rotation.x = 0.35 + (moving ? Math.sin(w + (i ? 0 : Math.PI)) * 0.3 : 0); });
+        fringes.forEach((f, i) => { f.rotation.x = Math.sin(t * 2 + i) * 0.06 + (moving ? Math.sin(w + i) * 0.12 : 0); });
+    });
 };
 
 BUILDERS.barista = (m) => {
