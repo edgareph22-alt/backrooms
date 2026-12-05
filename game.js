@@ -263,17 +263,19 @@ function loadLevel(level, customGrid = null, forcedMonster = null) {
     else { mazeSize = 15 + Math.min(level * 2, 10); maze = new MazeGenerator(mazeSize); }
 
     const tubeMat = new THREE.MeshBasicMaterial({ color: theme === 2 ? 0xff0000 : 0xffffff });
+    const tubeSpots = [];
     for (let y = 1; y < mazeSize; y += 3) {
         for (let x = 1; x < mazeSize; x += 3) {
             if (maze.grid[y][x] === 1) continue;
-            const cx = x * CELL_SIZE + CELL_SIZE / 2;
-            const cz = y * CELL_SIZE + CELL_SIZE / 2;
-            const tube = new THREE.Mesh(new THREE.BoxGeometry(2, 0.1, 0.5), tubeMat);
-            tube.position.set(cx, WALL_HEIGHT - 0.05, cz); levelGroup.add(tube);
-            ceilingLights.push({ x: cx, z: cz });      // la luz real se reparte entre unas pocas lámparas cercanas (ver abajo): 40+ luces puntuales hacían lag
+            tubeSpots.push([x * CELL_SIZE + CELL_SIZE / 2, y * CELL_SIZE + CELL_SIZE / 2]);
+            ceilingLights.push({ x: tubeSpots[tubeSpots.length - 1][0], z: tubeSpots[tubeSpots.length - 1][1] });
         }
     }
-    for (let i = 0; i < (graphics.shadows ? 5 : 3); i++) {
+    const tubes = new THREE.InstancedMesh(new THREE.BoxGeometry(2, 0.1, 0.5), tubeMat, Math.max(1, tubeSpots.length));   // 1 sola llamada de dibujo para todos los tubos
+    const tm = new THREE.Matrix4();
+    tubeSpots.forEach(([cx, cz], i) => { tm.makeTranslation(cx, WALL_HEIGHT - 0.05, cz); tubes.setMatrixAt(i, tm); });
+    tubes.count = tubeSpots.length; tubes.frustumCulled = false; levelGroup.add(tubes);
+    for (let i = 0; i < (graphics.shadows ? 3 : 2); i++) {
         const pl = new THREE.PointLight(theme === 2 ? 0xff0000 : 0xfff8d7, 1.5, 14);
         pl.position.set(0, WALL_HEIGHT - 0.5, 0); levelGroup.add(pl); lightPool.push(pl);
     }
@@ -282,8 +284,8 @@ function loadLevel(level, customGrid = null, forcedMonster = null) {
     let floorTex = makeTex(theme === 1 ? 'forest' : theme === 2 ? 'industrial' : theme === 3 ? 'sewer' : 'floor1');
     wallTex.repeat.set(1, 1); floorTex.repeat.set(mazeSize, mazeSize);
     
-    let wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.9 });
-    let floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 1 });
+    let wallMat = new THREE.MeshLambertMaterial({ map: wallTex });   // Lambert: mucho más barato por píxel que PBR y casi igual en paredes mate
+    let floorMat = new THREE.MeshLambertMaterial({ map: floorTex });
 
     const floorGeo = new THREE.PlaneGeometry(mazeSize * CELL_SIZE, mazeSize * CELL_SIZE);
     const floor = new THREE.Mesh(floorGeo, floorMat); 
@@ -292,7 +294,7 @@ function loadLevel(level, customGrid = null, forcedMonster = null) {
     
     const ceilingTex = makeTex(theme === 0 ? 'ceiling' : theme === 1 ? 'forest' : 'industrial');
     ceilingTex.repeat.set(mazeSize * 2, mazeSize * 2);
-    const ceil = new THREE.Mesh(floorGeo, new THREE.MeshStandardMaterial({ map: ceilingTex, roughness: 1 }));
+    const ceil = new THREE.Mesh(floorGeo, new THREE.MeshLambertMaterial({ map: ceilingTex }));
     ceil.rotation.x = Math.PI / 2; ceil.position.set((mazeSize * CELL_SIZE) / 2, WALL_HEIGHT, (mazeSize * CELL_SIZE) / 2); 
     ceil.receiveShadow = graphics.shadows; levelGroup.add(ceil);
 
@@ -339,9 +341,8 @@ function loadLevel(level, customGrid = null, forcedMonster = null) {
     const doorGroup = new THREE.Group(); doorGroup.position.copy(exitPos);
     const doorBase = new THREE.Mesh(new THREE.BoxGeometry(2.5, 4.5, 0.3), new THREE.MeshStandardMaterial({color: 0x3a2e1a}));
     doorBase.position.y = -0.5; doorBase.rotation.y = Math.PI/2; doorBase.castShadow = graphics.shadows; doorGroup.add(doorBase);
-    const spot1 = new THREE.SpotLight(0xffffff, 10, 10, Math.PI/4, 0.5, 1); spot1.position.set(0, 3, 2); spot1.target = doorBase;
-    const spot2 = new THREE.SpotLight(0xffffff, 10, 10, Math.PI/4, 0.5, 1); spot2.position.set(0, 3, -2); spot2.target = doorBase;
-    doorGroup.add(spot1); doorGroup.add(spot2); levelGroup.add(doorGroup);
+    const spot1 = new THREE.SpotLight(0xffffff, 18, 10, Math.PI/4, 0.5, 1); spot1.position.set(0, 3, 2); spot1.target = doorBase;
+    doorGroup.add(spot1); levelGroup.add(doorGroup);
 
     document.getElementById('level-ui').innerText = `NIVEL ${level}`;
     showMsg("Encuentra 3 cintas VHS");
@@ -357,7 +358,7 @@ function init(isClient) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.25;
     renderer.shadowMap.enabled = graphics.shadows;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
 
     flashlight = new THREE.SpotLight(0xfff4d8, 100, 60, Math.PI / 4, 0.65, 1.5);
     flashlight.castShadow = graphics.shadows;
@@ -370,8 +371,7 @@ function init(isClient) {
     flashlight.target.position.set(0, -0.08, -10);
     camera.add(flashlight); camera.add(flashlight.target);
     scene.add(camera);
-    scene.add(new THREE.HemisphereLight(0xfff4dd, 0x514830, 0.65));
-    scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+    scene.add(new THREE.HemisphereLight(0xfff4dd, 0x514830, 1.0));
 
     if(isClient) {
         maze = new MazeGenerator(15);
@@ -659,7 +659,7 @@ function onWindowResize() {
     const height = Math.max(1, Math.round(bounds.height));
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    const budgetRatio = Math.sqrt(2000000 / (width * height));
+    const budgetRatio = Math.sqrt(1300000 / (width * height));
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, graphics.pixelRatio, budgetRatio) * renderScale);
     renderer.setSize(width, height, false);
     renderer.render(scene, camera);
@@ -705,4 +705,5 @@ if (location.hostname === 'localhost') window.__game = {
     get state() { return { player: { x: player.x, z: player.z }, cameraAspect: camera?.aspect, quality: QUALITY, textureSize: graphics.textureSize, renderScale, localAvatarVisible: playerMesh?.visible, localAvatarCastsShadow: playerMesh?.children.some(o => o.castShadow) }; },
     turn(yaw, pitch = 0) { if (camera) { camera.rotation.y = yaw; camera.rotation.x = pitch; } },
     pause() { isPaused = true; },
+    get renderer() { return renderer; }, get scene() { return scene; },
 };

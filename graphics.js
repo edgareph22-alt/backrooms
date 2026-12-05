@@ -5,8 +5,8 @@ export function qualityProfile(mode = 'AUTO', device = {}) {
     const tier = mode === 'AUTO' ? (touch || constrained ? 'MEDIUM' : 'HIGH') : mode;
     const profiles = {
         LOW: { textureSize: 512, pixelRatio: 1, shadowSize: 512, shadows: false, anisotropy: 4 },
-        MEDIUM: { textureSize: 1024, pixelRatio: 1.5, shadowSize: 1024, shadows: true, anisotropy: 8 },
-        HIGH: { textureSize: 2048, pixelRatio: 1.5, shadowSize: 2048, shadows: true, anisotropy: 16 },
+        MEDIUM: { textureSize: 1024, pixelRatio: 1.25, shadowSize: 512, shadows: false, anisotropy: 4 },
+        HIGH: { textureSize: 2048, pixelRatio: 1.5, shadowSize: 1024, shadows: true, anisotropy: 8 },
     };
     return profiles[tier] ?? profiles.MEDIUM;
 }
