@@ -23,6 +23,11 @@ let maze, monster, scene, camera, renderer, levelGroup, flashlight;
 let player = { x: 0, z: 0, isHidden: false, joyX: 0, joyY: 0, lastX: 0, lastZ: 0, stamina: 100, exhausted: false };
 let keys = { w: false, a: false, s: false, d: false, shift: false };
 let tapes = [], hideSpots = [], ceilingLights = [];
+const LIGHT_POOL_SIZE = 6; let lightPool = [], lightPoolTimer = 0;
+function updateLightPool(px, pz) {
+    const near = ceilingLights.map(l => [l, (l.x - px) ** 2 + (l.z - pz) ** 2]).sort((a, b) => a[1] - b[1]);
+    lightPool.forEach((pl, i) => { const l = near[i]?.[0]; if (l) pl.position.set(l.x, WALL_HEIGHT - 0.5, l.z); else pl.position.y = -50; });
+}
 let exitPos = new THREE.Vector3();
 let isRunning = false;
 let isPaused = false;
@@ -348,11 +353,16 @@ function loadLevel(level, customGrid = null, forcedMonster = null) {
             const cz = y * CELL_SIZE + CELL_SIZE / 2;
             const tube = new THREE.Mesh(new THREE.BoxGeometry(2, 0.1, 0.5), tubeMat);
             tube.position.set(cx, WALL_HEIGHT - 0.05, cz); levelGroup.add(tube);
-            const pl = new THREE.PointLight(theme === 2 ? 0xff0000 : 0xfff8d7, 1.5, 12);
-            pl.position.set(cx, WALL_HEIGHT - 0.5, cz); levelGroup.add(pl);
             ceilingLights.push({ x: cx, z: cz });
         }
     }
+    // Pool fijo de luces que sigue al jugador: decenas de PointLight hacían el juego muy lento.
+    lightPool = [];
+    for (let i = 0; i < LIGHT_POOL_SIZE; i++) {
+        const pl = new THREE.PointLight(theme === 2 ? 0xff0000 : 0xfff8d7, 1.5, 12);
+        pl.position.set(0, -50, 0); levelGroup.add(pl); lightPool.push(pl);
+    }
+    lightPoolTimer = 0;
 
     let wallTex = makeTex(theme === 1 ? 'forest' : theme === 2 ? 'industrial' : theme === 3 ? 'sewer' : 'wall1');
     let floorTex = makeTex(theme === 1 ? 'forest' : theme === 2 ? 'industrial' : theme === 3 ? 'sewer' : 'floor1');
@@ -597,6 +607,8 @@ function animate(time) {
     const dt = Math.min(0.05, (time - lastTime) / 1000); lastTime = time;
     if (isRunning && !isPaused) {
         update(dt);
+        lightPoolTimer -= dt;
+        if (lightPoolTimer <= 0 && camera && lightPool.length) { lightPoolTimer = 0.25; updateLightPool(camera.position.x, camera.position.z); }
     }
     if(renderer && scene && camera) {
         renderer.render(scene, camera);
@@ -728,7 +740,7 @@ function onWindowResize() {
     const height = Math.max(1, Math.round(bounds.height));
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    const budgetRatio = Math.sqrt(3000000 / (width * height));
+    const budgetRatio = Math.sqrt(2000000 / (width * height));
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, graphics.pixelRatio, budgetRatio) * renderScale);
     renderer.setSize(width, height, false);
     renderer.render(scene, camera);
