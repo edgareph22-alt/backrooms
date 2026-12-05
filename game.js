@@ -25,7 +25,7 @@ let currentLevel = 1;
 let maze, monster, scene, camera, renderer, levelGroup, flashlight;
 let player = { x: 0, z: 0, isHidden: false, joyX: 0, joyY: 0, lastX: 0, lastZ: 0, stamina: 100, exhausted: false };
 let keys = { w: false, a: false, s: false, d: false, shift: false };
-let tapes = [], hideSpots = [], ceilingLights = [];
+let tapes = [], hideSpots = [], ceilingLights = [], lightPool = [];
 let exitPos = new THREE.Vector3();
 let isRunning = false;
 let isPaused = false;
@@ -251,7 +251,7 @@ function loadLevel(level, customGrid = null, forcedMonster = null) {
     if (levelGroup) scene.remove(levelGroup);
     levelGroup = new THREE.Group(); scene.add(levelGroup);
     
-    hideSpots = []; tapes = []; ceilingLights = [];
+    hideSpots = []; tapes = []; ceilingLights = []; lightPool = [];
     let theme = (level - 1) % 4; 
 
     let bgColor = theme === 0 ? 0x110d05 : theme === 1 ? 0x050806 : theme === 2 ? 0x111111 : 0x050000;
@@ -270,10 +270,12 @@ function loadLevel(level, customGrid = null, forcedMonster = null) {
             const cz = y * CELL_SIZE + CELL_SIZE / 2;
             const tube = new THREE.Mesh(new THREE.BoxGeometry(2, 0.1, 0.5), tubeMat);
             tube.position.set(cx, WALL_HEIGHT - 0.05, cz); levelGroup.add(tube);
-            const pl = new THREE.PointLight(theme === 2 ? 0xff0000 : 0xfff8d7, 1.5, 12);
-            pl.position.set(cx, WALL_HEIGHT - 0.5, cz); levelGroup.add(pl);
-            ceilingLights.push({ x: cx, z: cz });
+            ceilingLights.push({ x: cx, z: cz });      // la luz real se reparte entre unas pocas lámparas cercanas (ver abajo): 40+ luces puntuales hacían lag
         }
+    }
+    for (let i = 0; i < (graphics.shadows ? 5 : 3); i++) {
+        const pl = new THREE.PointLight(theme === 2 ? 0xff0000 : 0xfff8d7, 1.5, 14);
+        pl.position.set(0, WALL_HEIGHT - 0.5, 0); levelGroup.add(pl); lightPool.push(pl);
     }
 
     let wallTex = makeTex(theme === 1 ? 'forest' : theme === 2 ? 'industrial' : theme === 3 ? 'sewer' : 'wall1');
@@ -577,6 +579,11 @@ function update(dt) {
 
     camera.position.set(player.x, 1.7, player.z);
     if(playerMesh) { playerMesh.position.set(player.x, 0, player.z); playerMesh.rotation.y = camera.rotation.y; }
+
+    if (lightPool.length && ceilingLights.length) {          // las lámparas más cercanas al jugador son las que iluminan
+        const near = ceilingLights.map(l => ({ l, d: (player.x - l.x) ** 2 + (player.z - l.z) ** 2 })).sort((a, b) => a.d - b.d);
+        lightPool.forEach((pl, i) => { const n = near[i]; if (n) { pl.position.x = n.l.x; pl.position.z = n.l.z; pl.visible = true; } else pl.visible = false; });
+    }
 
     if (audioCtx && buzzGain && ceilingLights.length > 0) {
         let minDist = Infinity;

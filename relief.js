@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 // Convierte una foto recortada en un volumen 3D (inflado por la silueta) con mapa de normales.
 export function buildRelief(tex, wid, hgt, depth, formAmt = 1) {
-    const img = tex.image, W = 160, H = Math.round(W * img.height / img.width);
+    const img = tex.image, W = 72, H = Math.round(W * img.height / img.width);
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d'); g.drawImage(img, 0, 0, W, H);
     const a = g.getImageData(0, 0, W, H).data;
@@ -25,7 +25,7 @@ export function buildRelief(tex, wid, hgt, depth, formAmt = 1) {
     for (let i = 0; i < W * H; i++) lum[i] = (a[i * 4] * 0.3 + a[i * 4 + 1] * 0.59 + a[i * 4 + 2] * 0.11) / 255;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
         let s = 0, n = 0;
-        for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; s += lum[yy * W + xx]; n++; }
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; s += lum[yy * W + xx]; n++; }
         blur[y * W + x] = s / n;
     }
     let mx = 0; for (let i = 0; i < d.length; i++) if (d[i] < INF && d[i] > mx) mx = d[i];
@@ -61,13 +61,15 @@ export function normalFromImage(img) {
 // st = { amp } guarda el estado de la animación; R viene de buildRelief.
 export function walkRelief(R, st, t, moving, opts = {}) {
     const pf = R.geoF.attributes.position, pb = R.geoB.attributes.position, base = R.base;
+    if (st.last !== undefined && t - st.last < 0.033 && st.amp > 0.01) return;      // basta con ~30 actualizaciones por segundo
+    st.last = t;
     const w = t * (opts.speed ?? 7);
     st.amp = (st.amp ?? 0) + ((moving ? 1 : 0) - (st.amp ?? 0)) * 0.15;
     if (st.amp < 0.01 && st.idle) return;
     st.idle = st.amp < 0.01;
     const hip = opts.hip ?? 0.5, legAmp = opts.legAmp ?? 0.55, armAmp = opts.armAmp ?? 0.28, sc = opts.scale ?? 1;
     for (let i = 0; i < pf.count; i++) {
-        const x = pf.getX(i), y = base[i * 3 + 1], f = (y + R.hgt / 2) / R.hgt;
+        const x = base[i * 3], y = base[i * 3 + 1], f = (y + R.hgt / 2) / R.hgt;
         let s = 0, lift = 0;
         if (f < hip) {
             const k = (hip - f) / hip, side = x < 0 ? 1 : -1;
