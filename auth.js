@@ -1,15 +1,52 @@
+import { cloudEnabled, cloudSignUp, cloudSignIn, cloudSignOut, cloudRestoreSession, cloudSave } from './cloud.js';
+import { PAYMENT_LINKS } from './config.js';
+
 export let currentUser = null;
 // Graphics can be chosen on every device; AUTO adapts without locking textures.
 export let deviceQualityLock = 'AUTO';
 
-window.loginUser = function() {
-    const user = document.getElementById('username').value;
+// ===================== CUENTAS =====================
+// Con config.js lleno, la cuenta vive en la nube (Supabase) y funciona en cualquier equipo.
+// Sin configurar, queda en este navegador; para pasarla a otro equipo usa RESPALDAR / IMPORTAR CUENTA.
+let cloudMode = false;
+let cloudData = null;
+const DEFAULT_DATA = () => ({ points: 0, skins: ["explorer"], activeSkin: "explorer", monsters: ["balloon", "cat"], activeMonster: "balloon" });
+const readUsers = () => JSON.parse(localStorage.getItem('br_users') || '{}');
+const normalize = (d) => ({ ...DEFAULT_DATA(), ...(d || {}) });
+function getData() { return cloudMode ? cloudData : readUsers()[currentUser]; }
+function setData(d) {
+    if (cloudMode) { cloudData = d; cloudSave(d); return; }
+    const users = readUsers(); users[currentUser] = d; localStorage.setItem('br_users', JSON.stringify(users));
+}
+function mergePurchases(data, purchases) {                       // compras con dinero real confirmadas en el servidor
+    for (const item of purchases || []) if (SKINS[item] && !data.skins.includes(item)) data.skins.push(item);
+    return data;
+}
+
+window.loginUser = async function() {
+    const user = document.getElementById('username').value.trim();
     const pass = document.getElementById('password').value;
     if (!user || !pass) return alert("Llena todos los campos");
 
-    const users = JSON.parse(localStorage.getItem('br_users') || '{}');
+    if (cloudEnabled) {
+        try {
+            const res = await cloudSignIn(user, pass);
+            let data = res.data;
+            if (!data) {                                          // primera vez en la nube: si había cuenta local igual, se sube su progreso
+                const local = readUsers()[user];
+                data = normalize(local && local.password === pass ? local : null);
+                delete data.password;
+                cloudSave(data);
+            }
+            cloudMode = true; currentUser = user; cloudData = mergePurchases(normalize(data), res.purchases);
+            localStorage.setItem('br_session', user);
+            loadUserData();
+        } catch (e) { alert(e.message); }
+        return;
+    }
+    const users = readUsers();
     if (users[user] && users[user].password === pass) {
-        currentUser = user;
+        cloudMode = false; currentUser = user;
         localStorage.setItem('br_session', user);
         loadUserData();
     } else {
@@ -17,55 +54,85 @@ window.loginUser = function() {
     }
 };
 
-window.registerUser = function() {
-    const user = document.getElementById('username').value;
+window.registerUser = async function() {
+    const user = document.getElementById('username').value.trim();
     const pass = document.getElementById('password').value;
     if (!user || !pass) return alert("Llena todos los campos");
 
-    const users = JSON.parse(localStorage.getItem('br_users') || '{}');
+    if (cloudEnabled) {
+        if (pass.length < 6) return alert("La contraseña debe tener al menos 6 caracteres.");
+        try { await cloudSignUp(user, pass); alert("Registrado con éxito. Iniciando sesión..."); await window.loginUser(); }
+        catch (e) { alert(e.message); }
+        return;
+    }
+    const users = readUsers();
     if (users[user]) return alert("El usuario ya existe.");
-
-    users[user] = { password: pass, points: 0, skins: ["explorer"], activeSkin: "explorer", monsters: ["balloon", "cat"], activeMonster: "balloon" };
+    users[user] = { password: pass, ...DEFAULT_DATA() };
     localStorage.setItem('br_users', JSON.stringify(users));
     alert("Registrado con éxito. Iniciando sesión...");
     window.loginUser();
 };
 
-window.logoutUser = function() {
-    currentUser = null;
+window.logoutUser = async function() {
+    if (cloudMode) await cloudSignOut();
+    currentUser = null; cloudMode = false; cloudData = null;
     localStorage.removeItem('br_session');
     document.getElementById('mainMenu').style.display = 'none';
     document.getElementById('loginScreen').style.display = 'flex';
 };
 
+// --- Respaldo manual (para cuentas locales): se copia un código y se pega en el otro equipo ---
+const encode = (obj) => btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
+const decode = (code) => JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
+window.exportAccount = async function() {
+    if (!currentUser) return;
+    if (cloudMode) return alert("Tu cuenta ya está guardada en la nube: solo inicia sesión en el otro equipo.");
+    const code = encode({ v: 1, user: currentUser, account: readUsers()[currentUser] });
+    try { await navigator.clipboard.writeText(code); alert("Código copiado. Pégalo en el otro equipo con IMPORTAR CUENTA.\n\nGuárdalo en privado: incluye tu contraseña."); }
+    catch (e) { prompt("Copia este código y pégalo en el otro equipo (IMPORTAR CUENTA):", code); }
+};
+window.importAccount = function() {
+    const code = prompt("Pega aquí el código de tu cuenta (del botón RESPALDAR CUENTA):");
+    if (!code) return;
+    try {
+        const o = decode(code);
+        if (!o || !o.user || !o.account || !o.account.password) throw new Error('formato');
+        const users = readUsers();
+        if (users[o.user] && !confirm(`Ya existe "${o.user}" en este equipo. ¿Reemplazarlo con la cuenta importada?`)) return;
+        users[o.user] = { ...DEFAULT_DATA(), ...o.account };
+        localStorage.setItem('br_users', JSON.stringify(users));
+        document.getElementById('username').value = o.user;
+        alert(`Cuenta "${o.user}" importada. Ya puedes iniciar sesión.`);
+    } catch (e) { alert("El código no es válido."); }
+};
+
 function loadUserData() {
     document.getElementById('loginScreen').style.display = 'none';
     document.getElementById('mainMenu').style.display = 'flex';
-    
-    const users = JSON.parse(localStorage.getItem('br_users'));
-    const data = users[currentUser];
-    
+    const data = getData();
     document.getElementById('pointsVal').innerText = data.points;
-    document.getElementById('user-display').innerText = "User: " + currentUser;
-    
+    document.getElementById('user-display').innerText = "User: " + currentUser + (cloudMode ? " ☁" : "");
+    const backup = document.getElementById('backupBtn'); if (backup) backup.style.display = cloudMode ? 'none' : '';
     renderMonsterShop(data);
     renderSkinShop(data);
     setupQualityMenu();
 }
 
-window.addEventListener('load', () => {
+window.addEventListener('load', async () => {
+    const importBtn = document.getElementById('importBtn'); if (importBtn) importBtn.style.display = cloudEnabled ? 'none' : '';
+    if (cloudEnabled) {
+        try {
+            const r = await cloudRestoreSession();
+            if (r) { cloudMode = true; currentUser = r.user; cloudData = mergePurchases(normalize(r.data), r.purchases); loadUserData(); }
+        } catch (e) { console.warn('No se pudo restaurar la sesión en la nube', e); }
+        return;
+    }
     const session = localStorage.getItem('br_session');
-    if (session) {
+    const users = readUsers();
+    if (session && users[session]) {
         document.getElementById('username').value = session;
         currentUser = session;
-        document.getElementById('loginScreen').style.display = 'none';
-        document.getElementById('mainMenu').style.display = 'flex';
-        const users = JSON.parse(localStorage.getItem('br_users'));
-        document.getElementById('pointsVal').innerText = users[session].points;
-        document.getElementById('user-display').innerText = "User: " + session;
-        renderMonsterShop(users[session]);
-        renderSkinShop(users[session]);
-        setupQualityMenu();
+        loadUserData();
     }
 });
 
@@ -134,8 +201,28 @@ function renderMonsterShop(data) {
                 } else { alert("No tienes suficientes puntos."); }
             };
         }
-        card.appendChild(btn); list.appendChild(card);
+        card.appendChild(btn);
+        if (info.premium && !data.skins.includes(key)) {
+            const pay = document.createElement('button');
+            pay.innerText = '💳 COMPRAR CON DINERO REAL'; pay.style.background = '#7b3fe4'; pay.style.color = '#fff'; pay.style.marginTop = '6px';
+            pay.onclick = () => buyWithMoney(key);
+            card.appendChild(pay);
+            card.style.borderColor = '#ffb400';
+            const tag = document.createElement('small'); tag.innerText = '⭐ PREMIUM'; tag.style.color = '#ffb400'; card.appendChild(tag);
+        }
+        list.appendChild(card);
     }
+}
+
+// Pago real: abre el enlace de pago configurado en config.js. La skin se desbloquea cuando el servidor registra la compra
+// (tabla "purchases" de Supabase); el navegador NO puede desbloquearla por sí solo.
+function buyWithMoney(key) {
+    const link = PAYMENT_LINKS[key];
+    if (!link) return alert("El pago con dinero real aún no está activado. Mientras tanto puedes comprarla con puntos.");
+    if (!cloudEnabled) return alert("Para comprar con dinero real necesitas una cuenta en la nube (para que la compra te siga en cualquier equipo).");
+    const url = new URL(link); url.searchParams.set('client_reference_id', currentUser);
+    window.open(url.toString(), '_blank');
+    alert("Después de pagar, vuelve aquí y vuelve a iniciar sesión: la skin aparecerá cuando se confirme tu pago.");
 }
 
 // --- SKINS (6 Personajes) ---
@@ -145,7 +232,8 @@ const SKINS = {
     tactical: { name: "Táctica", cost: 300, icon: "🪖" },
     survivor: { name: "Superviviente", cost: 500, icon: "🛡️" },
     scavenger: { name: "Carroñero", cost: 600, icon: "🪓" },
-    scientist: { name: "Científico", cost: 800, icon: "🥼" }
+    scientist: { name: "Científico", cost: 800, icon: "🥼" },
+    robot: { name: "Centinela de Bronce", cost: 5000, icon: "🤖", premium: true, price: "dinero real" }   // premium: también se compra con dinero real
 };
 
 function renderSkinShop(data) {
@@ -175,27 +263,20 @@ function renderSkinShop(data) {
     }
 }
 
-function saveData(data) {
-    const users = JSON.parse(localStorage.getItem('br_users'));
-    users[currentUser] = data;
-    localStorage.setItem('br_users', JSON.stringify(users));
-}
+function saveData(data) { setData(data); }
 
 export function getActiveSkin() {
-    if(!currentUser) return 'explorer';
-    const users = JSON.parse(localStorage.getItem('br_users'));
-    return users[currentUser].activeSkin || 'explorer';
+    if (!currentUser) return 'explorer';
+    return (getData() || {}).activeSkin || 'explorer';
 }
 export function getActiveMonster() {
-    if(!currentUser) return 'balloon';
-    const users = JSON.parse(localStorage.getItem('br_users'));
-    return users[currentUser].activeMonster || 'balloon';
+    if (!currentUser) return 'balloon';
+    return (getData() || {}).activeMonster || 'balloon';
 }
 export function addPoints(amount) {
-    if(!currentUser) return;
-    const users = JSON.parse(localStorage.getItem('br_users'));
-    users[currentUser].points += amount;
-    localStorage.setItem('br_users', JSON.stringify(users));
+    if (!currentUser) return;
+    const data = getData(); if (!data) return;
+    data.points += amount; setData(data);
     const pointsElement = document.getElementById('pointsVal');
-    if (pointsElement) pointsElement.innerText = users[currentUser].points;
+    if (pointsElement) pointsElement.innerText = data.points;
 }

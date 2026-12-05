@@ -37,7 +37,13 @@ export function buildRelief(tex, wid, hgt, depth, formAmt = 1) {
         pos.setZ(i, Math.max(0, body + form));
     }
     geo.computeVertexNormals();
-    // mapa de normales sacado de la foto: la piel, venas y placas reaccionan a la linterna
+    const nTex = normalFromImage(img);
+    return { geo, nTex, W, H };
+}
+
+
+// Mapa de normales sacado de una foto: la piel, venas y placas reaccionan a la luz.
+export function normalFromImage(img) {
     const nc = document.createElement('canvas'); nc.width = img.width; nc.height = img.height;
     const ng = nc.getContext('2d'); ng.drawImage(img, 0, 0); const nd = ng.getImageData(0, 0, nc.width, nc.height), p = nd.data, NW = nc.width, NH = nc.height;
     const L = new Float32Array(NW * NH); for (let i = 0; i < L.length; i++) L[i] = (p[i * 4] * 0.3 + p[i * 4 + 1] * 0.59 + p[i * 4 + 2] * 0.11) / 255;
@@ -48,8 +54,7 @@ export function buildRelief(tex, wid, hgt, depth, formAmt = 1) {
         p[i] = (-dx / len * 0.5 + 0.5) * 255; p[i + 1] = (dy / len * 0.5 + 0.5) * 255; p[i + 2] = (1 / len * 0.5 + 0.5) * 255; p[i + 3] = 255;
     }
     ng.putImageData(nd, 0, 0);
-    const nTex = new THREE.CanvasTexture(nc); nTex.anisotropy = 8;
-    return { geo, nTex, W, H };
+    const t = new THREE.CanvasTexture(nc); t.anisotropy = 8; return t;
 }
 
 // Camina deformando el volumen: las piernas se balancean y los brazos oscilan.
@@ -79,12 +84,15 @@ export function walkRelief(R, st, t, moving, opts = {}) {
 }
 
 // Crea los dos volúmenes (frente y espalda) con material ya hecho. Devuelve { group, R }.
-export function makeReliefMesh(tex, wid, hgt, depth, mat, normal = 1.1, formAmt = 1) {
+export function makeReliefMesh(tex, wid, hgt, depth, mat, normal = 1.1, formAmt = 1, backTex = null) {
     const R = buildRelief(tex, wid, hgt, depth, formAmt);
     mat.normalMap = R.nTex; mat.normalScale = new THREE.Vector2(normal, normal); mat.needsUpdate = true;
     R.geoF = R.geo; R.geoB = R.geo.clone(); R.hgt = hgt; R.wid = wid; R.base = Float32Array.from(R.geoF.attributes.position.array);
     const front = new THREE.Mesh(R.geoF, mat); front.rotation.y = Math.PI;                       // el frente mira a -Z
-    const bmat = mat.clone(); bmat.color = new THREE.Color(0x777777); bmat.emissiveIntensity = 0.18;
+    const bmat = mat.clone();
+    if (backTex) {                                   // foto real de la espalda (ya viene espejada y alineada)
+        bmat.map = backTex; bmat.emissiveMap = backTex; bmat.normalMap = normalFromImage(backTex.image); bmat.needsUpdate = true;
+    } else { bmat.color = new THREE.Color(0x777777); bmat.emissiveIntensity = 0.18; }
     const back = new THREE.Mesh(R.geoB, bmat); back.rotation.y = Math.PI; back.scale.z = -1;     // espalda: misma silueta, foto más oscura
     front.castShadow = back.castShadow = true;
     const group = new THREE.Group(); group.add(front, back);

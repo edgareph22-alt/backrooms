@@ -63,6 +63,7 @@ const SKINS = {
     scientist: { skin: '#eac2a4', torso: () => smat('sk.scientist', paintBlouse, { roughness: 0.95, bump: 0.4 }), pants: '#14141a', hat: 'none', skirt: true, bareLegs: true, curls: true, pack: 'bag', hair: '#6a3a24' },
     // tactical: uniforme verde, casco con barbiquejo, mochila (foto 5)
     tactical: { skin: '#d8a880', torso: () => smat('sk.tactical', paint.camo({ colors: ['#6a6e4a', '#4a5034', '#7a7e5a', '#383c28'] }), { roughness: 0.9, bump: 0.4 }), pants: '#4a5034', pantsTex: camoMat('sk.pants.camo3', ['#6a6e4a', '#4a5034', '#7a7e5a', '#383c28']), hat: 'helmet', vest: true, pack: 'canvas', hair: '#3a2a1a' },
+    robot: { skin: '#8a6a3a', torso: () => smat('sk.robot', paint.metal({ base: '#6a5232', rust: '60,40,10' }), { roughness: 0.4, metalness: 0.7, bump: 0.5 }), pants: '#4a3a22', pantsTex: () => smat('sk.robot.legs', paint.metal({ base: '#4a3a22', rust: '40,30,10' }), { roughness: 0.4, metalness: 0.7 }), hat: 'helmet', vest: true, hair: '#2a1a10' },
     scavenger: { skin: '#c8a080', torso: () => smat('sk.scavenger', paintRags, { roughness: 1 }), pants: '#3a3020', hat: 'goggles', pack: 'trash', axe: true, hair: '#4a3820' },
 };
 
@@ -128,21 +129,51 @@ export function createAvatar(skinType, shadows = true) {
     };
     // Si existe la foto recortada de la skin (./skins/<nombre>.png), el avatar pasa a ser un volumen 3D con esa foto.
     if (RELIEF_SKINS.has(skinType)) {
-        new THREE.TextureLoader().load(`./skins/${skinType}.png`, (t) => {
-            t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-            const hgt = 1.95, wid = hgt * t.image.width / t.image.height;
-            const mat = new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.3, roughness: 0.85, alphaTest: 0.5, side: THREE.DoubleSide });
-            const rm = makeReliefMesh(t, wid, hgt, 0.2, mat, 0.2, 0.1);
+        const loader = new THREE.TextureLoader();
+        const setup = (t, backTex, sides) => {
+            t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (backTex) { backTex.colorSpace = THREE.SRGBColorSpace; backTex.anisotropy = 8; }
+            const hgt = 1.95, wid = hgt * t.image.width / t.image.height, metal = skinType === 'robot';
+            const mat = new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: metal ? 0.45 : 0.3, roughness: metal ? 0.4 : 0.85, metalness: metal ? 0.35 : 0, alphaTest: 0.5, side: THREE.DoubleSide });
+            const rm = makeReliefMesh(t, wid, hgt, metal ? 0.27 : 0.2, mat, metal ? 0.5 : 0.2, 0.1, backTex);
             rm.group.position.y = hgt / 2; rm.group.traverse(o => { if (o.isMesh) o.castShadow = shadows; });
             const parts = [...g.children]; parts.forEach(c => { c.visible = false; });
             g.add(rm.group);
+            if (sides) {                                   // costados con foto real: tarjetas que aparecen al verlo de lado, mientras el volumen del frente/espalda se desvanece
+                const slabMats = rm.group.children.filter(o => o.isMesh).map(o => { o.material.transparent = true; return o.material; });
+                const cards = sides.map((st2, i) => {
+                    st2.colorSpace = THREE.SRGBColorSpace; st2.anisotropy = 8;
+                    const w = hgt * st2.image.width / st2.image.height;
+                    const cm = new THREE.MeshStandardMaterial({ map: st2, emissive: 0xffffff, emissiveMap: st2, emissiveIntensity: 0.45, roughness: 0.4, metalness: 0.35, alphaTest: 0.5, transparent: true, opacity: 0, side: THREE.FrontSide });
+                    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, hgt), cm);
+                    m.rotation.y = i === 0 ? Math.PI / 2 : -Math.PI / 2; m.position.set(i === 0 ? 0.02 : -0.02, hgt / 2, 0); m.castShadow = shadows;
+                    g.add(m); return m;
+                });
+                const sm = (a0, b0, x) => { const k = Math.min(1, Math.max(0, (x - a0) / (b0 - a0))); return k * k * (3 - 2 * k); };
+                const v = new THREE.Vector3();
+                cards[0].onBeforeRender = (r, sc, cam) => {
+                    g.worldToLocal(v.copy(cam.position)); v.y = 0; v.normalize();
+                    const ax = Math.abs(v.x);
+                    cards.forEach(c => { c.material.opacity = sm(0.3, 0.75, ax); });
+                    slabMats.forEach(mm => { mm.opacity = 1 - sm(0.45, 0.85, ax); });
+                };
+                cards[1].onBeforeRender = cards[0].onBeforeRender;
+            }
             const st = {}, prev = g.userData.animate;
             g.userData.animate = (time, moving) => walkRelief(rm.R, st, time, moving, { speed: 9, scale: 0.36, armAmp: 0.25, armX: 0.4 });
             g.userData.relief = true;
+        };
+        const load = (u) => new Promise((ok) => loader.load(u, ok, undefined, () => ok(null)));
+        loader.load(`./skins/${skinType}.png`, async (t) => {
+            const backTex = RELIEF_BACK[skinType] ? await load(RELIEF_BACK[skinType]) : null;
+            let sides = null;
+            if (RELIEF_SIDES[skinType]) { const s2 = await Promise.all(RELIEF_SIDES[skinType].map(load)); if (s2.every(Boolean)) sides = s2; }
+            setup(t, backTex, sides);
         }, undefined, () => { /* sin imagen: se queda el modelo por código */ });
     }
     return g;
 }
-const RELIEF_SKINS = new Set(['explorer', 'survivor', 'business', 'scientist', 'tactical']);
+const RELIEF_SKINS = new Set(['explorer', 'survivor', 'business', 'scientist', 'tactical', 'robot']);
+const RELIEF_BACK = { robot: './skins/robot_back.png' };
+const RELIEF_SIDES = { robot: ['./skins/robot_sideR.png', './skins/robot_sideL.png'] };   // fotos reales de los costados      // skins con foto de espalda propia
 function CONE0() { return new THREE.ConeGeometry(0.1, 0.18, 8); }
 export const AVATAR_SKINS = Object.keys(SKINS);

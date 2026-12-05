@@ -45,6 +45,7 @@
         <input type="password" id="password" placeholder="CONTRASEÑA" maxlength="12">
         <button class="menuBtn" onclick="loginUser()">INICIAR SESIÓN</button>
         <button class="menuBtn" onclick="registerUser()">REGISTRARSE</button>
+        <button class="menuBtn" id="importBtn" style="background:#245; font-size:14px;" onclick="importAccount()">IMPORTAR CUENTA (de otro equipo)</button>
     </div>
 
     <!-- MAIN MENU -->
@@ -56,6 +57,7 @@
         <button class="menuBtn" onclick="showScreen('monstersMenu')">SELECCIONAR MONSTRUO</button>
         <button class="menuBtn" onclick="showScreen('skinsMenu')">TIENDA DE SKINS</button>
         <button class="menuBtn" onclick="showScreen('settingsMenu')">CONFIGURACIÓN</button>
+        <button class="menuBtn" id="backupBtn" style="background:#245; font-size:14px;" onclick="exportAccount()">RESPALDAR CUENTA (copiar código)</button>
         <button class="menuBtn" style="background:#500; margin-top:20px;" onclick="logoutUser()">CERRAR SESIÓN</button>
     </div>
 
