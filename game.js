@@ -240,36 +240,88 @@ function collides(x, z, radius = PLAYER_RADIUS) {
     return false;
 }
 
+// Skins de jugador con detalles por personaje. El frente del modelo es -Z (igual que la cámara).
+function skinTex(key, draw) {
+    skinTex.cache = skinTex.cache || new Map();
+    if (skinTex.cache.has(key)) return skinTex.cache.get(key);
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    draw(g, 128, 128);
+    const d = g.getImageData(0, 0, 128, 128); for (let i = 0; i < d.data.length; i += 4) { const n = (Math.random() - .5) * 18; d.data[i] += n; d.data[i + 1] += n; d.data[i + 2] += n; } g.putImageData(d, 0, 0);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; skinTex.cache.set(key, t); return t;
+}
 function createPlayerMesh(skinType) {
     const group = new THREE.Group();
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xffccaa, roughness: 0.8 });
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 16), skinMat); head.position.y = 1.7; group.add(head);
+    const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...o });
+    const T = (map, o = {}) => new THREE.MeshStandardMaterial({ map, roughness: 0.9, ...o });
+    const add = (geo, mat, x, y, z, parent = group) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
+    const fabric = (base, line) => (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h); g.strokeStyle = line; for (let i = 0; i < w; i += 4) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.stroke(); } };
+    const P = {
+        explorer:  { top: fabric('#8a7a52', 'rgba(0,0,0,.08)'), pants: '#5b5236', boots: 0x3b2a18, skin: 0xe0b48c },
+        business:  { top: fabric('#20222c', 'rgba(255,255,255,.04)'), pants: '#1b1c24', boots: 0x0a0a0a, skin: 0xd9a77f },
+        tactical:  { top: (g, w, h) => { g.fillStyle = '#4d5638'; g.fillRect(0, 0, w, h); for (let i = 0; i < 60; i++) { g.fillStyle = ['#3a3f2a', '#6b6a4a', '#2b2e20'][i % 3]; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, 10, 6, Math.random() * 3, 0, 7); g.fill(); } }, pants: '#3e4430', boots: 0x1a1a1a, skin: 0xc49070 },
+        survivor:  { top: (g, w, h) => { fabric('#6b4a32', 'rgba(0,0,0,.1)')(g, w, h); g.fillStyle = 'rgba(60,10,5,.6)'; for (let i = 0; i < 8; i++) g.fillRect(Math.random() * w, Math.random() * h, 8, 14); g.fillStyle = '#111'; for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(Math.random() * w, Math.random() * h); g.lineTo(Math.random() * w, Math.random() * h); g.lineWidth = 3; g.stroke(); } }, pants: '#3d3328', boots: 0x2a1d12, skin: 0xd8a888 },
+        scavenger: { top: fabric('#4b3a26', 'rgba(0,0,0,.12)'), pants: '#2f2a22', boots: 0x1d150c, skin: 0xb88a66 },
+        scientist: { top: fabric('#f2f2ee', 'rgba(0,0,0,.05)'), pants: '#2c3a5a', boots: 0x222222, skin: 0xf0c8a4 },
+    };
+    const p = P[skinType] || P.explorer;
+    const skinM = M(p.skin, { roughness: .7 });
+    const topM = T(skinTex('top-' + skinType, p.top));
+    const pantsM = T(skinTex('pants-' + skinType, fabric(p.pants, 'rgba(0,0,0,.1)')));
+    const bootM = M(p.boots, { roughness: .6 });
 
-    let bodyColor = 0x555555, hasBackpack = false, hasBriefcase = false, hasHelmet = false, hasSpikes = false;
-
-    if (skinType === 'explorer') { bodyColor = 0x334433; hasBackpack = true; }
-    else if (skinType === 'business') { bodyColor = 0x222233; hasBriefcase = true; }
-    else if (skinType === 'tactical') { bodyColor = 0x556644; hasHelmet = true; }
-    else if (skinType === 'survivor') { bodyColor = 0x553322; hasSpikes = true; }
-    else if (skinType === 'scavenger') { bodyColor = 0x442211; hasSpikes = true; hasBriefcase = true; }
-    else if (skinType === 'scientist') { bodyColor = 0xeeeeee; hasBackpack = true; }
-
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.2, 8), new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.9 })); body.position.y = 0.9; group.add(body);
-
-    const legMat = new THREE.MeshStandardMaterial({ color: 0x111111 });
-    const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.8, 6), legMat); legL.position.set(-0.15, 0.4, 0); group.add(legL);
-    const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.8, 6), legMat); legR.position.set(0.15, 0.4, 0); group.add(legR);
-
-    if (hasBackpack) { const bp = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.5, 0.2), new THREE.MeshStandardMaterial({color: 0x4a3b22})); bp.position.set(0, 1.0, 0.3); group.add(bp); }
-    if (hasBriefcase) { const bc = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.3, 0.4), new THREE.MeshStandardMaterial({color: 0x221100})); bc.position.set(-0.4, 0.5, 0); group.add(bc); }
-    if (hasHelmet) { const hm = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 16, 0, Math.PI*2, 0, Math.PI/2), new THREE.MeshStandardMaterial({color: 0x333333, metalness: 0.5})); hm.position.y = 1.75; group.add(hm); }
-    if (hasSpikes) {
-        const spMat = new THREE.MeshStandardMaterial({color: 0x777777, metalness: 0.8});
-        const spL = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.3, 4), spMat); spL.position.set(-0.4, 1.4, 0); spL.rotation.z = 0.5; group.add(spL);
-        const spR = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.3, 4), spMat); spR.position.set(0.4, 1.4, 0); spR.rotation.z = -0.5; group.add(spR);
+    // Cuerpo base
+    add(new THREE.CylinderGeometry(0.28, 0.24, 0.75, 12), topM, 0, 1.18, 0).scale.set(1, 1, .7);
+    add(new THREE.SphereGeometry(0.29, 12, 8), topM, 0, 1.52, 0).scale.set(1.15, .45, .8);
+    add(new THREE.CylinderGeometry(0.07, 0.08, 0.1, 8), skinM, 0, 1.62, 0);
+    const head = add(new THREE.SphereGeometry(0.2, 20, 16), skinM, 0, 1.8, 0); head.scale.set(.9, 1.08, .95);
+    add(new THREE.SphereGeometry(0.03, 8, 6), M(0x111111), -.07, 1.83, -.18); add(new THREE.SphereGeometry(0.03, 8, 6), M(0x111111), .07, 1.83, -.18);
+    add(new THREE.SphereGeometry(0.205, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.3), M(0x2a1b10, { roughness: 1 }), 0, 1.83, .01);
+    for (const sx of [-1, 1]) {
+        const arm = add(new THREE.CylinderGeometry(0.075, 0.065, 0.62, 8), topM, sx * .34, 1.22, 0); arm.rotation.z = sx * .08;
+        add(new THREE.SphereGeometry(0.065, 8, 6), skinType === 'scientist' ? M(0x7fc8ff, { roughness: .4 }) : skinM, sx * .36, .88, 0);
+        add(new THREE.CylinderGeometry(0.1, 0.085, 0.8, 8), pantsM, sx * .12, .42, 0);
+        add(new THREE.BoxGeometry(0.16, 0.1, 0.26), bootM, sx * .12, .05, -.04);
     }
 
-    group.traverse(o => { if(o.isMesh) o.castShadow = graphics.shadows; });
+    // Accesorios por personaje
+    if (skinType === 'explorer') {
+        add(new THREE.BoxGeometry(0.38, 0.48, 0.2), T(skinTex('canvas', fabric('#5e4b2a', 'rgba(0,0,0,.15)'))), 0, 1.2, .26);
+        add(new THREE.CylinderGeometry(0.1, 0.1, 0.44, 12), M(0x2e5a3a), 0, 1.5, .28).rotation.z = Math.PI / 2;
+        add(new THREE.CylinderGeometry(0.04, 0.05, 0.1, 10), M(0x222222, { metalness: .7 }), -.12, 1.4, -.2).rotation.x = Math.PI / 2;
+        add(new THREE.CircleGeometry(0.035, 10), new THREE.MeshBasicMaterial({ color: 0xfff2c0 }), -.12, 1.4, -.255).rotation.y = Math.PI;
+        for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.1, 0.1, 0.06), T(skinTex('canvas', fabric('#5e4b2a', 'rgba(0,0,0,.15)'))), sx * .15, .55, -.1);
+    } else if (skinType === 'business') {
+        add(new THREE.BoxGeometry(0.16, 0.36, 0.02), M(0xffffff), 0, 1.35, -.2);
+        add(new THREE.BoxGeometry(0.05, 0.3, 0.02), M(0xaa1010, { roughness: .4 }), 0, 1.33, -.215);
+        const bc = add(new THREE.BoxGeometry(0.34, 0.25, 0.08), M(0x3a2010, { roughness: .45 }), -.42, .72, 0);
+        add(new THREE.TorusGeometry(0.05, 0.012, 6, 12, Math.PI), M(0xaaaaaa, { metalness: .9 }), -.42, .85, 0);
+        add(new THREE.BoxGeometry(0.36, 0.02, 0.09), M(0xc0c0c0, { metalness: .9, roughness: .3 }), 0, -.12, 0, bc);
+    } else if (skinType === 'tactical') {
+        add(new THREE.BoxGeometry(0.52, 0.5, 0.42), M(0x2b2f22, { roughness: .7 }), 0, 1.22, 0);
+        for (const sx of [-.13, 0, .13]) add(new THREE.BoxGeometry(0.1, 0.13, 0.06), M(0x3a3f2a), sx, 1.1, -.23);
+        add(new THREE.SphereGeometry(0.23, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), M(0x3a3f2a, { roughness: .6 }), 0, 1.84, 0);
+        add(new THREE.BoxGeometry(0.3, 0.07, 0.04), M(0x111111, { metalness: .4, roughness: .15 }), 0, 1.84, -.2);
+        for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.14, 0.12, 0.1), M(0x1a1a1a), sx * .12, .42, -.08);
+    } else if (skinType === 'survivor') {
+        for (const sx of [-1, 1]) {
+            for (let k = 0; k < 3; k++) add(new THREE.TorusGeometry(0.07, 0.015, 6, 12), M(0xe6dcc0), sx * .36, 1.0 + k * .06, 0).rotation.x = Math.PI / 2;
+            add(new THREE.SphereGeometry(0.13, 10, 8), M(0x4a4a4a, { metalness: .6 }), sx * .33, 1.5, 0);
+            for (let k = 0; k < 3; k++) { const sp = add(new THREE.ConeGeometry(0.03, 0.18, 5), M(0x999999, { metalness: .9, roughness: .3 }), sx * (.33 + k * .03), 1.6, (k - 1) * .06); sp.rotation.z = -sx * .5; }
+        }
+    } else if (skinType === 'scavenger') {
+        add(new THREE.CylinderGeometry(0.13, 0.15, 0.16, 12), M(0x222222, { roughness: .5 }), 0, 1.77, -.12).rotation.x = Math.PI / 2;
+        for (const sx of [-1, 1]) add(new THREE.CircleGeometry(0.05, 12), M(0x335544, { metalness: .5, roughness: .1 }), sx * .08, 1.85, -.17).rotation.y = Math.PI;
+        add(new THREE.CylinderGeometry(0.06, 0.07, 0.1, 10), M(0x556655), 0, 1.7, -.3).rotation.x = Math.PI / 2;
+        const strap = add(new THREE.BoxGeometry(0.06, 0.8, 0.5), M(0x1a120a), 0, 1.22, 0); strap.rotation.z = .6;
+        add(new THREE.BoxGeometry(0.3, 0.26, 0.14), M(0x4a3a22), .32, .82, .1);
+    } else if (skinType === 'scientist') {
+        const coat = add(new THREE.CylinderGeometry(0.31, 0.36, 0.95, 14, 1, true), T(skinTex('top-scientist', P.scientist.top), { side: THREE.DoubleSide }), 0, 1.0, 0); coat.scale.z = .75;
+        add(new THREE.BoxGeometry(0.08, 0.1, 0.01), M(0x2266cc), .12, 1.32, -.22);
+        for (const c of [0xff2222, 0x2222ff]) add(new THREE.CylinderGeometry(0.01, 0.01, 0.1, 6), M(c), -.1 + (c & 0xff ? .02 : 0), 1.38, -.215);
+        add(new THREE.TorusGeometry(0.05, 0.008, 6, 12), M(0x111111, { metalness: .8 }), -.07, 1.83, -.19); add(new THREE.TorusGeometry(0.05, 0.008, 6, 12), M(0x111111, { metalness: .8 }), .07, 1.83, -.19);
+    }
+
+    group.traverse(o => { if (o.isMesh) o.castShadow = graphics.shadows; });
     return group;
 }
 
