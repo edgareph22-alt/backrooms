@@ -893,8 +893,39 @@ const lerpAngle = (a, b, k) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Ma
 // Para agregar otro: guarda el PNG con fondo transparente en /monsters y añade una línea aquí.
 // ---------------------------------------------------------------
 const SPRITES = {
-    berserker: { src: './monsters/berserker.png', height: 5.8 },
+    berserker: { src: './monsters/berserker.png', height: 5.8, relief: true, depth: 0.62 },
 };
+
+// Convierte la foto recortada en un volumen 3D: la distancia al borde de la silueta da el grosor (como inflarla),
+// y la foto cubre el frente y la espalda. Así gira en 3D, no es una imagen plana.
+function buildRelief(tex, wid, hgt, depth) {
+    const img = tex.image, W = 120, H = Math.round(W * img.height / img.width);
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0, W, H);
+    const a = g.getImageData(0, 0, W, H).data;
+    const d = new Float32Array(W * H), INF = 1e9;
+    for (let i = 0; i < W * H; i++) d[i] = a[i * 4 + 3] > 128 ? INF : 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {                // distancia al borde (2 pasadas)
+        const i = y * W + x; if (!d[i]) continue; let v = d[i];
+        if (x > 0) v = Math.min(v, d[i - 1] + 1); if (y > 0) v = Math.min(v, d[i - W] + 1);
+        if (x > 0 && y > 0) v = Math.min(v, d[i - W - 1] + 1.414); if (x < W - 1 && y > 0) v = Math.min(v, d[i - W + 1] + 1.414);
+        d[i] = v;
+    }
+    for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) {
+        const i = y * W + x; if (!d[i]) continue; let v = d[i];
+        if (x < W - 1) v = Math.min(v, d[i + 1] + 1); if (y < H - 1) v = Math.min(v, d[i + W] + 1);
+        if (x < W - 1 && y < H - 1) v = Math.min(v, d[i + W + 1] + 1.414); if (x > 0 && y < H - 1) v = Math.min(v, d[i + W - 1] + 1.414);
+        d[i] = v;
+    }
+    let mx = 0; for (let i = 0; i < d.length; i++) if (d[i] < INF && d[i] > mx) mx = d[i];
+    const geo = new THREE.PlaneGeometry(wid, hgt, W - 1, H - 1), pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+        const k = Math.min(1, d[i] / (mx * 0.75)), lum = (a[i * 4] + a[i * 4 + 1] + a[i * 4 + 2]) / 765;
+        pos.setZ(i, (d[i] > 0 ? depth * Math.sqrt(k) * (0.85 + 0.3 * k) : 0) + (d[i] > 3 ? (lum - 0.3) * 0.05 : 0));
+    }
+    geo.computeVertexNormals();
+    return geo;
+}
 const texLoader = new THREE.TextureLoader();
 let shadowTex = null;
 function blobShadowTexture() {
@@ -925,19 +956,29 @@ export class Monster {
             const aspect = t.image.width / t.image.height, hgt = cfg.height, wid = hgt * aspect;
             const mat = new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.4, roughness: 1, metalness: 0, alphaTest: 0.5, side: THREE.DoubleSide });
             const g = new THREE.Group();
-            const plane = new THREE.Mesh(new THREE.PlaneGeometry(wid, hgt), mat);
+            let plane;
+            if (cfg.relief) {
+                const geo = buildRelief(t, wid, hgt, cfg.depth || 0.6);
+                const front = new THREE.Mesh(geo, mat); front.rotation.y = Math.PI;                       // frente mira a -Z
+                const bmat = mat.clone(); bmat.color = new THREE.Color(0x777777); bmat.emissiveIntensity = 0.18;
+                const back = new THREE.Mesh(geo, bmat); back.rotation.y = Math.PI; back.scale.z = -1;   // espalda (misma silueta, foto más oscura)
+                plane = new THREE.Group(); plane.add(front, back); plane.position.y = hgt / 2; g.add(plane);
+                front.castShadow = back.castShadow = true;
+            } else {
+            plane = new THREE.Mesh(new THREE.PlaneGeometry(wid, hgt), mat);
             plane.position.y = hgt / 2; plane.castShadow = false; g.add(plane);
+            }
             const sh = new THREE.Mesh(new THREE.PlaneGeometry(wid * 0.9, wid * 0.9), new THREE.MeshBasicMaterial({ map: blobShadowTexture(), transparent: true, depthWrite: false }));
             sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; this.mesh.add(sh);
             this.sprite = g; this.spritePlane = plane; this.spriteH = hgt;
             this.mesh.add(g); this.rig.visible = false;     // oculta el modelo de respaldo
-            this.billboard();
+            this.relief = !!cfg.relief; this.billboard();
         }, undefined, () => { /* sin imagen: se queda el modelo 3D */ });
     }
 
     // Gira la imagen hacia el jugador (ignora la rotación del cuerpo)
     billboard() {
-        if (!this.sprite || !this.viewer) return;
+        if (!this.sprite || !this.viewer || this.relief) return;
         const dx = this.viewer.x - this.mesh.position.x, dz = this.viewer.z - this.mesh.position.z;
         this.sprite.rotation.y = Math.atan2(dx, dz) - this.mesh.rotation.y;
     }
