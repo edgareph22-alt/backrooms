@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { makeReliefMesh, walkRelief } from './relief.js';
 import { tex, smat, flat, glow, paint, put, faceDecal, blob, grain, scratches, rnd } from './procedural.js';
 
 // Skins de jugador (el frente es -Z). Cada una tiene ropa texturizada, accesorios y cara.
@@ -125,7 +126,23 @@ export function createAvatar(skinType, shadows = true) {
         for (const a of arms) a.g.rotation.x += ((k * sw * -a.s) - a.g.rotation.x) * 0.25;
         for (const l of legs) l.g.rotation.x += ((k * sw * l.s) - l.g.rotation.x) * 0.25;
     };
+    // Si existe la foto recortada de la skin (./skins/<nombre>.png), el avatar pasa a ser un volumen 3D con esa foto.
+    if (RELIEF_SKINS.has(skinType)) {
+        new THREE.TextureLoader().load(`./skins/${skinType}.png`, (t) => {
+            t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+            const hgt = 1.95, wid = hgt * t.image.width / t.image.height;
+            const mat = new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.3, roughness: 0.85, alphaTest: 0.5, side: THREE.DoubleSide });
+            const rm = makeReliefMesh(t, wid, hgt, 0.2, mat, 0.2, 0.1);
+            rm.group.position.y = hgt / 2; rm.group.traverse(o => { if (o.isMesh) o.castShadow = shadows; });
+            const parts = [...g.children]; parts.forEach(c => { c.visible = false; });
+            g.add(rm.group);
+            const st = {}, prev = g.userData.animate;
+            g.userData.animate = (time, moving) => walkRelief(rm.R, st, time, moving, { speed: 9, scale: 0.36, armAmp: 0.25, armX: 0.4 });
+            g.userData.relief = true;
+        }, undefined, () => { /* sin imagen: se queda el modelo por código */ });
+    }
     return g;
 }
+const RELIEF_SKINS = new Set(['explorer', 'survivor', 'business', 'scientist', 'tactical']);
 function CONE0() { return new THREE.ConeGeometry(0.1, 0.18, 8); }
 export const AVATAR_SKINS = Object.keys(SKINS);
