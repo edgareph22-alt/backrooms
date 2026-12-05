@@ -659,7 +659,7 @@ function onWindowResize() {
     const height = Math.max(1, Math.round(bounds.height));
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    const budgetRatio = Math.sqrt(3000000 / (width * height));
+    const budgetRatio = Math.sqrt(2000000 / (width * height));
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, graphics.pixelRatio, budgetRatio) * renderScale);
     renderer.setSize(width, height, false);
     renderer.render(scene, camera);
