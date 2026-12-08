@@ -256,7 +256,7 @@ function loadLevel(level, customGrid = null, forcedMonster = null) {
 
     let bgColor = theme === 0 ? 0x110d05 : theme === 1 ? 0x050806 : theme === 2 ? 0x111111 : 0x050000;
     scene.background = new THREE.Color(bgColor); 
-    if (hemiLight) hemiLight.intensity = theme === 0 ? 1.0 : 1.3;
+    if (hemiLight) hemiLight.intensity = theme === 0 ? 1.0 : 2.6;
     scene.fog = new THREE.FogExp2(bgColor, theme === 0 ? 0.018 : 0.022); 
     
     let mazeSize;
@@ -277,7 +277,7 @@ function loadLevel(level, customGrid = null, forcedMonster = null) {
     tubeSpots.forEach(([cx, cz], i) => { tm.makeTranslation(cx, WALL_HEIGHT - 0.05, cz); tubes.setMatrixAt(i, tm); });
     tubes.count = tubeSpots.length; tubes.frustumCulled = false; levelGroup.add(tubes);
     for (let i = 0; i < (graphics.shadows ? 3 : 2); i++) {
-        const pl = new THREE.PointLight(theme === 2 ? 0xff3322 : 0xfff8d7, theme === 0 ? 1.8 : 2.5, 18);
+        const pl = new THREE.PointLight(theme === 2 ? 0xff3322 : 0xfff8d7, theme === 0 ? 1.8 : 4, 20);
         pl.position.set(0, WALL_HEIGHT - 0.5, 0); levelGroup.add(pl); lightPool.push(pl);
     }
 
@@ -285,8 +285,11 @@ function loadLevel(level, customGrid = null, forcedMonster = null) {
     let floorTex = makeTex(theme === 1 ? 'forest' : theme === 2 ? 'industrial' : theme === 3 ? 'sewer' : 'floor1');
     wallTex.repeat.set(1, 1); floorTex.repeat.set(mazeSize, mazeSize);
     
-    let wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.9 });   // Lambert: mucho más barato por píxel que PBR y casi igual en paredes mate
-    let floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 1 });
+    // En los niveles 2-4 las texturas son oscuras: se les da un brillo propio para que nunca se vea todo negro
+    const glowK = theme === 0 ? 0 : 1.4;
+    const lit = (tex, rough) => new THREE.MeshStandardMaterial({ map: tex, roughness: rough, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: glowK });
+    let wallMat = lit(wallTex, 0.9);
+    let floorMat = lit(floorTex, 1);
 
     const floorGeo = new THREE.PlaneGeometry(mazeSize * CELL_SIZE, mazeSize * CELL_SIZE);
     const floor = new THREE.Mesh(floorGeo, floorMat); 
@@ -295,7 +298,7 @@ function loadLevel(level, customGrid = null, forcedMonster = null) {
     
     const ceilingTex = makeTex(theme === 0 ? 'ceiling' : theme === 1 ? 'forest' : 'industrial');
     ceilingTex.repeat.set(mazeSize * 2, mazeSize * 2);
-    const ceil = new THREE.Mesh(floorGeo, new THREE.MeshStandardMaterial({ map: ceilingTex, roughness: 1 }));
+    const ceil = new THREE.Mesh(floorGeo, lit(ceilingTex, 1));
     ceil.rotation.x = Math.PI / 2; ceil.position.set((mazeSize * CELL_SIZE) / 2, WALL_HEIGHT, (mazeSize * CELL_SIZE) / 2); 
     ceil.receiveShadow = graphics.shadows; levelGroup.add(ceil);
 
