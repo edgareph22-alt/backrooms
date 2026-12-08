@@ -12,6 +12,21 @@
     <meta name="twitter:card" content="summary_large_image">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="stylesheet" href="style.css">
+    <script>
+    // Si algo falla en tu equipo, el error se muestra en pantalla (haz captura y mándamela).
+    (function () {
+        var box;
+        function show(msg) {
+            if (!box) { box = document.createElement('pre'); box.id = 'errBox';
+                box.style.cssText = 'position:fixed;left:0;right:0;bottom:0;max-height:40%;overflow:auto;margin:0;padding:8px;background:rgba(120,0,0,.92);color:#fff;font:11px monospace;z-index:99999;white-space:pre-wrap;';
+                box.onclick = function () { box.style.display = 'none'; }; document.body.appendChild(box); }
+            box.style.display = 'block'; box.textContent += String(msg).slice(0, 400) + '\n';
+        }
+        window.addEventListener('error', function (e) { show('ERROR: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')'); });
+        window.addEventListener('unhandledrejection', function (e) { show('ERROR: ' + (e.reason && e.reason.message || e.reason)); });
+        var ce = console.error; console.error = function () { try { show('CONSOLE: ' + Array.prototype.join.call(arguments, ' ')); } catch (x) {} ce.apply(console, arguments); };
+    })();
+    </script>
     <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
 </head>
 <body>
