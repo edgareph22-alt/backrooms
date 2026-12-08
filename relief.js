@@ -44,8 +44,9 @@ export function buildRelief(tex, wid, hgt, depth, formAmt = 1) {
 
 // Mapa de normales sacado de una foto: la piel, venas y placas reaccionan a la luz.
 export function normalFromImage(img) {
-    const nc = document.createElement('canvas'); nc.width = img.width; nc.height = img.height;
-    const ng = nc.getContext('2d'); ng.drawImage(img, 0, 0); const nd = ng.getImageData(0, 0, nc.width, nc.height), p = nd.data, NW = nc.width, NH = nc.height;
+    const k = Math.min(1, 640 / Math.max(img.width, img.height));      // el mapa de normales no necesita la resolución completa (evita congelones al cargar)
+    const nc = document.createElement('canvas'); nc.width = Math.round(img.width * k); nc.height = Math.round(img.height * k);
+    const ng = nc.getContext('2d'); ng.drawImage(img, 0, 0, nc.width, nc.height); const nd = ng.getImageData(0, 0, nc.width, nc.height), p = nd.data, NW = nc.width, NH = nc.height;
     const L = new Float32Array(NW * NH); for (let i = 0; i < L.length; i++) L[i] = (p[i * 4] * 0.3 + p[i * 4 + 1] * 0.59 + p[i * 4 + 2] * 0.11) / 255;
     for (let y = 0; y < NH; y++) for (let x = 0; x < NW; x++) {
         const xl = Math.max(0, x - 1), xr = Math.min(NW - 1, x + 1), yu = Math.max(0, y - 1), yd = Math.min(NH - 1, y + 1);
