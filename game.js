@@ -21,7 +21,7 @@ const WALK_SPEED = 4.2;
 const SPRINT_SPEED = 7.8;
 const PLAYER_RADIUS = 0.7;
 
-let currentLevel = 1;
+let currentLevel = 1, hemiLight = null;
 let maze, monster, scene, camera, renderer, levelGroup, flashlight;
 let player = { x: 0, z: 0, isHidden: false, joyX: 0, joyY: 0, lastX: 0, lastZ: 0, stamina: 100, exhausted: false };
 let keys = { w: false, a: false, s: false, d: false, shift: false };
@@ -256,7 +256,8 @@ function loadLevel(level, customGrid = null, forcedMonster = null) {
 
     let bgColor = theme === 0 ? 0x110d05 : theme === 1 ? 0x050806 : theme === 2 ? 0x111111 : 0x050000;
     scene.background = new THREE.Color(bgColor); 
-    scene.fog = new THREE.FogExp2(bgColor, theme === 0 ? 0.018 : 0.035); 
+    if (hemiLight) hemiLight.intensity = theme === 0 ? 1.0 : 1.3;
+    scene.fog = new THREE.FogExp2(bgColor, theme === 0 ? 0.018 : 0.022); 
     
     let mazeSize;
     if (customGrid) { mazeSize = customGrid.length; maze = new MazeGenerator(mazeSize, customGrid); }
@@ -276,7 +277,7 @@ function loadLevel(level, customGrid = null, forcedMonster = null) {
     tubeSpots.forEach(([cx, cz], i) => { tm.makeTranslation(cx, WALL_HEIGHT - 0.05, cz); tubes.setMatrixAt(i, tm); });
     tubes.count = tubeSpots.length; tubes.frustumCulled = false; levelGroup.add(tubes);
     for (let i = 0; i < (graphics.shadows ? 3 : 2); i++) {
-        const pl = new THREE.PointLight(theme === 2 ? 0xff0000 : 0xfff8d7, 1.5, 14);
+        const pl = new THREE.PointLight(theme === 2 ? 0xff3322 : 0xfff8d7, theme === 0 ? 1.8 : 2.5, 18);
         pl.position.set(0, WALL_HEIGHT - 0.5, 0); levelGroup.add(pl); lightPool.push(pl);
     }
 
@@ -284,8 +285,8 @@ function loadLevel(level, customGrid = null, forcedMonster = null) {
     let floorTex = makeTex(theme === 1 ? 'forest' : theme === 2 ? 'industrial' : theme === 3 ? 'sewer' : 'floor1');
     wallTex.repeat.set(1, 1); floorTex.repeat.set(mazeSize, mazeSize);
     
-    let wallMat = new THREE.MeshLambertMaterial({ map: wallTex });   // Lambert: mucho más barato por píxel que PBR y casi igual en paredes mate
-    let floorMat = new THREE.MeshLambertMaterial({ map: floorTex });
+    let wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.9 });   // Lambert: mucho más barato por píxel que PBR y casi igual en paredes mate
+    let floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 1 });
 
     const floorGeo = new THREE.PlaneGeometry(mazeSize * CELL_SIZE, mazeSize * CELL_SIZE);
     const floor = new THREE.Mesh(floorGeo, floorMat); 
@@ -294,7 +295,7 @@ function loadLevel(level, customGrid = null, forcedMonster = null) {
     
     const ceilingTex = makeTex(theme === 0 ? 'ceiling' : theme === 1 ? 'forest' : 'industrial');
     ceilingTex.repeat.set(mazeSize * 2, mazeSize * 2);
-    const ceil = new THREE.Mesh(floorGeo, new THREE.MeshLambertMaterial({ map: ceilingTex }));
+    const ceil = new THREE.Mesh(floorGeo, new THREE.MeshStandardMaterial({ map: ceilingTex, roughness: 1 }));
     ceil.rotation.x = Math.PI / 2; ceil.position.set((mazeSize * CELL_SIZE) / 2, WALL_HEIGHT, (mazeSize * CELL_SIZE) / 2); 
     ceil.receiveShadow = graphics.shadows; levelGroup.add(ceil);
 
@@ -371,7 +372,7 @@ function init(isClient) {
     flashlight.target.position.set(0, -0.08, -10);
     camera.add(flashlight); camera.add(flashlight.target);
     scene.add(camera);
-    scene.add(new THREE.HemisphereLight(0xfff4dd, 0x514830, 1.0));
+    hemiLight = new THREE.HemisphereLight(0xfff4dd, 0x514830, 1.0); scene.add(hemiLight);
 
     if(isClient) {
         maze = new MazeGenerator(15);
@@ -705,5 +706,5 @@ if (location.hostname === 'localhost') window.__game = {
     get state() { return { player: { x: player.x, z: player.z }, cameraAspect: camera?.aspect, quality: QUALITY, textureSize: graphics.textureSize, renderScale, localAvatarVisible: playerMesh?.visible, localAvatarCastsShadow: playerMesh?.children.some(o => o.castShadow) }; },
     turn(yaw, pitch = 0) { if (camera) { camera.rotation.y = yaw; camera.rotation.x = pitch; } },
     pause() { isPaused = true; },
-    get renderer() { return renderer; }, get scene() { return scene; },
+    get renderer() { return renderer; }, get scene() { return scene; }, goLevel(n) { currentLevel = n; loadLevel(n); },
 };
